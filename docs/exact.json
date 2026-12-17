@@ -1,0 +1,354 @@
+{
+ "random": {
+  "defect": 123,
+  "scores": 2448,
+  "paths": 1145,
+  "words": 10352,
+  "general": 187,
+  "phase": 116,
+  "uniform": 86
+ },
+ "clifford": 256,
+ "laws": [
+  {
+   "n": 2,
+   "k": 2,
+   "budget": 0,
+   "leaves": 225,
+   "tuples": 16,
+   "clipped": 0
+  },
+  {
+   "n": 2,
+   "k": 2,
+   "budget": 1,
+   "leaves": 960,
+   "tuples": 16,
+   "clipped": 0
+  },
+  {
+   "n": 2,
+   "k": 2,
+   "budget": 2,
+   "leaves": 2888,
+   "tuples": 16,
+   "clipped": 0
+  },
+  {
+   "n": 2,
+   "k": 2,
+   "budget": 3,
+   "leaves": 5864,
+   "tuples": 16,
+   "clipped": 0
+  },
+  {
+   "n": 2,
+   "k": 2,
+   "budget": 4,
+   "leaves": 6920,
+   "tuples": 16,
+   "clipped": 0
+  },
+  {
+   "n": 4,
+   "k": 2,
+   "budget": 0,
+   "leaves": 169,
+   "tuples": 256,
+   "clipped": 1
+  },
+  {
+   "n": 4,
+   "k": 2,
+   "budget": 1,
+   "leaves": 561,
+   "tuples": 256,
+   "clipped": 1
+  },
+  {
+   "n": 4,
+   "k": 2,
+   "budget": 2,
+   "leaves": 1192,
+   "tuples": 256,
+   "clipped": 1
+  },
+  {
+   "n": 4,
+   "k": 2,
+   "budget": 3,
+   "leaves": 1252,
+   "tuples": 256,
+   "clipped": 1
+  },
+  {
+   "n": 4,
+   "k": 2,
+   "budget": 4,
+   "leaves": 1348,
+   "tuples": 256,
+   "clipped": 1
+  },
+  {
+   "n": 5,
+   "k": 2,
+   "budget": 0,
+   "leaves": 1,
+   "tuples": 1024,
+   "clipped": 1
+  },
+  {
+   "n": 5,
+   "k": 2,
+   "budget": 1,
+   "leaves": 1,
+   "tuples": 1024,
+   "clipped": 1
+  },
+  {
+   "n": 5,
+   "k": 2,
+   "budget": 2,
+   "leaves": 1,
+   "tuples": 1024,
+   "clipped": 1
+  },
+  {
+   "n": 3,
+   "k": 2,
+   "budget": 0,
+   "leaves": 4,
+   "tuples": 64,
+   "clipped": 0
+  },
+  {
+   "n": 3,
+   "k": 2,
+   "budget": 1,
+   "leaves": 4,
+   "tuples": 64,
+   "clipped": 0
+  },
+  {
+   "n": 3,
+   "k": 2,
+   "budget": 2,
+   "leaves": 4,
+   "tuples": 64,
+   "clipped": 0
+  },
+  {
+   "n": 3,
+   "k": 2,
+   "budget": 3,
+   "leaves": 4,
+   "tuples": 64,
+   "clipped": 0
+  },
+  {
+   "n": 3,
+   "k": 2,
+   "budget": 4,
+   "leaves": 4,
+   "tuples": 64,
+   "clipped": 0
+  }
+ ],
+ "rings": [
+  {
+   "n": 4,
+   "cycle": false,
+   "tuples": 16,
+   "nonzero": 16,
+   "clipped": 0
+  },
+  {
+   "n": 4,
+   "cycle": false,
+   "tuples": 16,
+   "nonzero": 4,
+   "clipped": 0
+  },
+  {
+   "n": 4,
+   "cycle": false,
+   "tuples": 16,
+   "nonzero": 16,
+   "clipped": 0
+  },
+  {
+   "n": 4,
+   "cycle": false,
+   "tuples": 16,
+   "nonzero": 16,
+   "clipped": 0
+  },
+  {
+   "n": 4,
+   "cycle": true,
+   "tuples": 16,
+   "nonzero": 16,
+   "clipped": 0
+  },
+  {
+   "n": 4,
+   "cycle": true,
+   "tuples": 16,
+   "nonzero": 16,
+   "clipped": 0
+  },
+  {
+   "n": 4,
+   "cycle": true,
+   "tuples": 16,
+   "nonzero": 16,
+   "clipped": 0
+  },
+  {
+   "n": 4,
+   "cycle": true,
+   "tuples": 16,
+   "nonzero": 16,
+   "clipped": 0
+  },
+  {
+   "n": 6,
+   "cycle": false,
+   "tuples": 64,
+   "nonzero": 64,
+   "clipped": 0
+  },
+  {
+   "n": 6,
+   "cycle": false,
+   "tuples": 64,
+   "nonzero": 8,
+   "clipped": 0
+  },
+  {
+   "n": 6,
+   "cycle": false,
+   "tuples": 64,
+   "nonzero": 64,
+   "clipped": 0
+  },
+  {
+   "n": 6,
+   "cycle": false,
+   "tuples": 64,
+   "nonzero": 64,
+   "clipped": 0
+  },
+  {
+   "n": 6,
+   "cycle": true,
+   "tuples": 64,
+   "nonzero": 64,
+   "clipped": 0
+  },
+  {
+   "n": 6,
+   "cycle": true,
+   "tuples": 64,
+   "nonzero": 64,
+   "clipped": 0
+  },
+  {
+   "n": 6,
+   "cycle": true,
+   "tuples": 64,
+   "nonzero": 64,
+   "clipped": 0
+  },
+  {
+   "n": 6,
+   "cycle": true,
+   "tuples": 64,
+   "nonzero": 64,
+   "clipped": 0
+  },
+  {
+   "n": 8,
+   "cycle": false,
+   "tuples": 256,
+   "nonzero": 256,
+   "clipped": 0
+  },
+  {
+   "n": 8,
+   "cycle": false,
+   "tuples": 256,
+   "nonzero": 16,
+   "clipped": 16
+  },
+  {
+   "n": 8,
+   "cycle": false,
+   "tuples": 256,
+   "nonzero": 256,
+   "clipped": 16
+  },
+  {
+   "n": 8,
+   "cycle": false,
+   "tuples": 256,
+   "nonzero": 256,
+   "clipped": 16
+  },
+  {
+   "n": 8,
+   "cycle": true,
+   "tuples": 256,
+   "nonzero": 256,
+   "clipped": 0
+  },
+  {
+   "n": 8,
+   "cycle": true,
+   "tuples": 256,
+   "nonzero": 256,
+   "clipped": 16
+  },
+  {
+   "n": 8,
+   "cycle": true,
+   "tuples": 256,
+   "nonzero": 256,
+   "clipped": 2
+  },
+  {
+   "n": 8,
+   "cycle": true,
+   "tuples": 256,
+   "nonzero": 256,
+   "clipped": 2
+  }
+ ],
+ "last": [
+  {
+   "n": 8,
+   "target": 128,
+   "method": "phase",
+   "defect": 0,
+   "hidden": 8,
+   "nullity": 8,
+   "free": 0,
+   "calls": 0,
+   "paths": 0,
+   "cells": 0
+  },
+  {
+   "n": 16,
+   "target": 32768,
+   "method": "phase",
+   "defect": 0,
+   "hidden": 16,
+   "nullity": 16,
+   "free": 0,
+   "calls": 0,
+   "paths": 0,
+   "cells": 0
+  }
+ ]
+}

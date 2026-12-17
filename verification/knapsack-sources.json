@@ -1,0 +1,122 @@
+{
+  "hp1.dat": {
+    "bytes": 774,
+    "sha256": "dad1f1c94d81e2e4385c4455942b8fc52a833af51284afa5e5e667b7708c3a90",
+    "url": "https://raw.githubusercontent.com/SMU-Quantum/quantum-optimization-benchmarks/0385c26ddba21b8d051dfd23f33298ff1d25468f/Multi_Dimension_Knapsack/MKP_Instances/hpp/hp1.dat"
+  },
+  "hp1_dat.json": {
+    "bytes": 119745,
+    "sha256": "2d8f29f2bb2422b7a4ea9c10c1e5f314bfe02c99b4c15497ebf21127c22e6b62",
+    "url": "https://raw.githubusercontent.com/SMU-Quantum/quantum-optimization-benchmarks/0385c26ddba21b8d051dfd23f33298ff1d25468f/research_benchmark/research_benchmark/results_hardware/mkp/mkp_qaoa/hp1_dat/result.json"
+  },
+  "hp2.dat": {
+    "bytes": 959,
+    "sha256": "ddef8bfa3215c240d4409cff6a4ec705995e2c3907ac793ee0d32b096791e2b0",
+    "url": "https://raw.githubusercontent.com/SMU-Quantum/quantum-optimization-benchmarks/0385c26ddba21b8d051dfd23f33298ff1d25468f/Multi_Dimension_Knapsack/MKP_Instances/hpp/hp2.dat"
+  },
+  "hp2_dat.json": {
+    "bytes": 129860,
+    "sha256": "4aa3dfefbfb9d03709da5d963bacac4ec1be177edde1ff381a79eada80d7cfb4",
+    "url": "https://raw.githubusercontent.com/SMU-Quantum/quantum-optimization-benchmarks/0385c26ddba21b8d051dfd23f33298ff1d25468f/research_benchmark/research_benchmark/results_hardware/mkp/mkp_qaoa/hp2_dat/result.json"
+  },
+  "pb1.dat": {
+    "bytes": 710,
+    "sha256": "12cc737956688c44a22856b3198ec3db5eeff9346b6b987b45a025205052152a",
+    "url": "https://raw.githubusercontent.com/SMU-Quantum/quantum-optimization-benchmarks/0385c26ddba21b8d051dfd23f33298ff1d25468f/Multi_Dimension_Knapsack/MKP_Instances/hpp/pb1.dat"
+  },
+  "pb1_dat.json": {
+    "bytes": 114223,
+    "sha256": "71e372b37dfe689844544b166c6457e1be6ba1334818fd9be0d2900aa3f316b0",
+    "url": "https://raw.githubusercontent.com/SMU-Quantum/quantum-optimization-benchmarks/0385c26ddba21b8d051dfd23f33298ff1d25468f/research_benchmark/research_benchmark/results_hardware/mkp/mkp_qaoa/pb1_dat/result.json"
+  },
+  "pb2.dat": {
+    "bytes": 630,
+    "sha256": "41ec6875cb323ef499e5c4c11ac0c2b8138d5db0370fe7807bf9b56670e459c8",
+    "url": "https://raw.githubusercontent.com/SMU-Quantum/quantum-optimization-benchmarks/0385c26ddba21b8d051dfd23f33298ff1d25468f/Multi_Dimension_Knapsack/MKP_Instances/hpp/pb2.dat"
+  },
+  "pb2_dat.json": {
+    "bytes": 121883,
+    "sha256": "3ad7d981eed566cd0a891b655431e5388ef4440451be791977f5da6166f78c73",
+    "url": "https://raw.githubusercontent.com/SMU-Quantum/quantum-optimization-benchmarks/0385c26ddba21b8d051dfd23f33298ff1d25468f/research_benchmark/research_benchmark/results_hardware/mkp/mkp_qaoa/pb2_dat/result.json"
+  },
+  "pb4.dat": {
+    "bytes": 399,
+    "sha256": "8922a78f521c29f5d77d49791f4dff36e5d9943097fb1df8e4d06945dba6884f",
+    "url": "https://raw.githubusercontent.com/SMU-Quantum/quantum-optimization-benchmarks/0385c26ddba21b8d051dfd23f33298ff1d25468f/Multi_Dimension_Knapsack/MKP_Instances/hpp/pb4.dat"
+  },
+  "pb4_dat.json": {
+    "bytes": 104272,
+    "sha256": "bbcc39a410584eae6d7a9f4181d1ab69fefee73cdcbb0d5ce2b268d598900097",
+    "url": "https://raw.githubusercontent.com/SMU-Quantum/quantum-optimization-benchmarks/0385c26ddba21b8d051dfd23f33298ff1d25468f/research_benchmark/research_benchmark/results_hardware/mkp/mkp_qaoa/pb4_dat/result.json"
+  },
+  "pb5.dat": {
+    "bytes": 1133,
+    "sha256": "8b3b3a723a699208bbd638ac8b5dd183a5379e2ffa111b45b8ad4da58493e55e",
+    "url": "https://raw.githubusercontent.com/SMU-Quantum/quantum-optimization-benchmarks/0385c26ddba21b8d051dfd23f33298ff1d25468f/Multi_Dimension_Knapsack/MKP_Instances/hpp/pb5.dat"
+  },
+  "pb5_dat.json": {
+    "bytes": 177482,
+    "sha256": "f03637ed3764e89f3c84d9531587b4ad5f7e3936f07142840484ff872e2c4720",
+    "url": "https://raw.githubusercontent.com/SMU-Quantum/quantum-optimization-benchmarks/0385c26ddba21b8d051dfd23f33298ff1d25468f/research_benchmark/research_benchmark/results_hardware/mkp/mkp_qaoa/pb5_dat/result.json"
+  },
+  "pet2.dat": {
+    "bytes": 661,
+    "sha256": "62258eda57e83d1c43af1e717491f9b1f38da8e93b673d6f4621e0f31ef32540",
+    "url": "https://raw.githubusercontent.com/SMU-Quantum/quantum-optimization-benchmarks/0385c26ddba21b8d051dfd23f33298ff1d25468f/Multi_Dimension_Knapsack/MKP_Instances/hpp/pet2.dat"
+  },
+  "pet2_dat.json": {
+    "bytes": 166587,
+    "sha256": "329e7f2f10eb201caf02235ea2e4da288d282e75ed76f86b49d317608ed36bc6",
+    "url": "https://raw.githubusercontent.com/SMU-Quantum/quantum-optimization-benchmarks/0385c26ddba21b8d051dfd23f33298ff1d25468f/research_benchmark/research_benchmark/results_hardware/mkp/mkp_qaoa/pet2_dat/result.json"
+  },
+  "pet3.dat": {
+    "bytes": 1053,
+    "sha256": "e48a3b6c58ac4beb41dbba5f4fc60331eb6f244f077385a6c4df57178889f72d",
+    "url": "https://raw.githubusercontent.com/SMU-Quantum/quantum-optimization-benchmarks/0385c26ddba21b8d051dfd23f33298ff1d25468f/Multi_Dimension_Knapsack/MKP_Instances/hpp/pet3.dat"
+  },
+  "pet3_dat.json": {
+    "bytes": 162926,
+    "sha256": "f9dd8776ad2f577eeb251037ac581ffe971c54079fc811e900de9e05d60d9ae2",
+    "url": "https://raw.githubusercontent.com/SMU-Quantum/quantum-optimization-benchmarks/0385c26ddba21b8d051dfd23f33298ff1d25468f/research_benchmark/research_benchmark/results_hardware/mkp/mkp_qaoa/pet3_dat/result.json"
+  },
+  "pet4.dat": {
+    "bytes": 1394,
+    "sha256": "6db04ce9d07e81e782dd8b1b7f95965d29d9658a7b8948d5cad1032bf59c3ab4",
+    "url": "https://raw.githubusercontent.com/SMU-Quantum/quantum-optimization-benchmarks/0385c26ddba21b8d051dfd23f33298ff1d25468f/Multi_Dimension_Knapsack/MKP_Instances/hpp/pet4.dat"
+  },
+  "pet4_dat.json": {
+    "bytes": 169209,
+    "sha256": "d0a359bac2703357320737e7c4c690a8082f79cab4248d188a2605696a7c7417",
+    "url": "https://raw.githubusercontent.com/SMU-Quantum/quantum-optimization-benchmarks/0385c26ddba21b8d051dfd23f33298ff1d25468f/research_benchmark/research_benchmark/results_hardware/mkp/mkp_qaoa/pet4_dat/result.json"
+  },
+  "pet5.dat": {
+    "bytes": 1937,
+    "sha256": "414e8b3f80197a24b9a384c9c74c64b1559ddf76e8185353225063c475a83abb",
+    "url": "https://raw.githubusercontent.com/SMU-Quantum/quantum-optimization-benchmarks/0385c26ddba21b8d051dfd23f33298ff1d25468f/Multi_Dimension_Knapsack/MKP_Instances/hpp/pet5.dat"
+  },
+  "pet5_dat.json": {
+    "bytes": 186042,
+    "sha256": "5044264f7b812459de0c18f43ee6a12bc46b6dcbc0c28b2427b0ac31a8d3935f",
+    "url": "https://raw.githubusercontent.com/SMU-Quantum/quantum-optimization-benchmarks/0385c26ddba21b8d051dfd23f33298ff1d25468f/research_benchmark/research_benchmark/results_hardware/mkp/mkp_qaoa/pet5_dat/result.json"
+  },
+  "pet6.dat": {
+    "bytes": 1275,
+    "sha256": "43a244789625b21eb5db637c8cc506eb243be31ae2cb26e58a3cf3b3aad8633c",
+    "url": "https://raw.githubusercontent.com/SMU-Quantum/quantum-optimization-benchmarks/0385c26ddba21b8d051dfd23f33298ff1d25468f/Multi_Dimension_Knapsack/MKP_Instances/hpp/pet6.dat"
+  },
+  "pet6_dat.json": {
+    "bytes": 144237,
+    "sha256": "7c9ea3f6539a098d33983f7d193566dd7afdc3f07770cbad279a0de103e9dceb",
+    "url": "https://raw.githubusercontent.com/SMU-Quantum/quantum-optimization-benchmarks/0385c26ddba21b8d051dfd23f33298ff1d25468f/research_benchmark/research_benchmark/results_hardware/mkp/mkp_qaoa/pet6_dat/result.json"
+  },
+  "pet7.dat": {
+    "bytes": 2042,
+    "sha256": "4a0e299cba31585c14d6cb746734bfffdfe8b4b6f82f410ba25069f7ebe4b80f",
+    "url": "https://raw.githubusercontent.com/SMU-Quantum/quantum-optimization-benchmarks/0385c26ddba21b8d051dfd23f33298ff1d25468f/Multi_Dimension_Knapsack/MKP_Instances/hpp/pet7.dat"
+  },
+  "pet7_dat.json": {
+    "bytes": 163487,
+    "sha256": "5b1d1753d54c47292e5712c30494917acae77eb518e86720fbd20c4e3850b7ff",
+    "url": "https://raw.githubusercontent.com/SMU-Quantum/quantum-optimization-benchmarks/0385c26ddba21b8d051dfd23f33298ff1d25468f/research_benchmark/research_benchmark/results_hardware/mkp/mkp_qaoa/pet7_dat/result.json"
+  }
+}
