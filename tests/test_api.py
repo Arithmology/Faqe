@@ -125,3 +125,11 @@ def test_dense_reduction():
         assert result["stats"]["paths"] == result["stats"]["calls"] == 0
         if family == "clique":
             assert set(result["counts"]) == {"0" * 128, "1" * 128}
+
+
+def test_knapsack_overlap_rounding():
+    from faqe.knapsack import overlaps
+
+    _, weights, capacity, _ = inputs(DATA / "knapsack/pet6.dat")
+    table = {(u, v): w for u, v, w in overlaps(weights, capacity)}
+    assert table[0, 5].hex() == "0x1.2c8e2d3cf07b0p-7"

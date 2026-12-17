@@ -1,5 +1,14 @@
 import numpy as np
 
+try:
+    from math import fma
+except ImportError:  # Python 3.11 and 3.12 on Linux and macOS
+    from ctypes import CDLL, c_double
+
+    fma = CDLL(None).fma
+    fma.argtypes = [c_double, c_double, c_double]
+    fma.restype = c_double
+
 
 def density(v, w, b):
     return np.argsort(-v / np.maximum((w / b[:, None]).sum(0), 1e-12), kind="stable")
@@ -44,16 +53,25 @@ def inputs(f):
     )
 
 
+def overlaps(w, b):
+    # A one-ulp change can break a tie in the forest and shift all later draws.
+    # Fix the row order and rounding instead of depending on the BLAS kernel.
+    columns = (w / b[:, None]).T.tolist()
+    edges = []
+    for u, left in enumerate(columns):
+        for j in range(u + 1, len(columns)):
+            weight = 0.0
+            for x, y in zip(left, columns[j], strict=True):
+                weight = fma(x, y, weight)
+            if weight > 0:
+                edges.append((u, j, weight))
+    return edges
+
+
 def knapsack(v, w, b, seed, shots, *, native=False, method="parity"):
     from .optimization import candidates
 
-    scaled = w / b[:, None]
-    cost = scaled.T @ scaled
-    edges = [
-        (int(u), int(j), float(cost[u, j]))
-        for u, j in zip(*np.triu_indices(len(v), 1))
-        if cost[u, j] > 0
-    ]
+    edges = overlaps(w, b)
     return metrics(
         candidates(len(v), edges, seed, shots, native=native, method=method), v, w, b
     )
