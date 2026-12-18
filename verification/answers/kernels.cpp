@@ -225,16 +225,24 @@ template <int mode> uint16_t linear(const Input &in) {
 #if defined(__AVX2__) && defined(__BMI2__)
         // Shifting the load by one fits *both* boundary probes.
         // Bit (2^j - 1) is the original j-th singleton. No translation.
-#if defined(__AVX512BW__)
+#if defined(__AVX512BW__) && defined(__tune_znver4__)
+        // Keep the basis inside a 33-byte span on split-width loads.
+        constexpr U positions = 0x100010117ULL;
+        auto x = _mm512_maskz_loadu_epi8(positions, p + 512);
+        unsigned packed = _pext_u64(_mm512_test_epi8_mask(x, x), positions);
+        unsigned low = (packed >> 1) ^ ((packed & 1) * 575u);
+        return low | (p[64] << 6) | (p[128] << 7) | (p[256] << 8);
+#elif defined(__AVX512BW__)
         auto x = _mm512_loadu_si512(p + 1);
         auto bits = _mm512_test_epi8_mask(x, x);
         unsigned low = _pext_u64(bits, 0x800000008000808bULL);
+        return low | (p[128] << 7) | (p[256] << 8) | (p[512] << 9);
 #else
         auto x = _mm256_loadu_si256(reinterpret_cast<const __m256i_u *>(p + 1));
         unsigned bits = _mm256_movemask_epi8(_mm256_cmpeq_epi8(x, _mm256_set1_epi8(1)));
         unsigned low = _pext_u32(bits, 0x8000808bu) | (p[64] << 6);
-#endif
         return low | (p[128] << 7) | (p[256] << 8) | (p[512] << 9);
+#endif
 #else
         // Translate the low-coordinate basis and remove its common phase.
         unsigned anchor = p[512];
@@ -276,7 +284,7 @@ template <int mode> uint16_t group(const Input &in) {
         // before decoding it, so a miss needs no projection.
         uint32_t first;
         std::memcpy(&first, p + 1, sizeof first);
-        if (first)
+        if (__builtin_expect(first != 0, 1))
             return (first * 0x01020004u) >> 24;
         if (in.width == 5)
             return 8u << p[16];
@@ -594,13 +602,20 @@ template <int mode> double probability(const Input &in) {
 
 // Repetition is solely for the timing harness. Prevent the compiler
 // from eliminating the writes or hoisting an answer across trials.
-template <auto solve>
+template <auto solve, bool paired = false>
 void run(const Input *rows, unsigned count, unsigned repeat, void *buffer) {
     using Answer = decltype(solve(rows[0]));
     auto answers = static_cast<Answer *>(buffer);
     for (unsigned j = 0; j < repeat; ++j) {
         std::atomic_signal_fence(std::memory_order_seq_cst);
-        for (unsigned i = 0; i < count; ++i)
+        unsigned i = 0;
+        if constexpr (paired) {
+            for (; i + 1 < count; i += 2) {
+                answers[i] = solve(rows[i]);
+                answers[i + 1] = solve(rows[i + 1]);
+            }
+        }
+        for (; i < count; ++i)
             answers[i] = solve(rows[i]);
     }
     std::atomic_signal_fence(std::memory_order_seq_cst);
@@ -620,7 +635,11 @@ THREE(nonlinear)
 THREE(period)
 EXPORT(period, 3)
 THREE(probability)
-THREE(group)
+extern "C" void group0(const void *data, unsigned n, unsigned repeat, void *out) {
+    run<group<0>, true>(static_cast<const Input *>(data), n, repeat, out);
+}
+EXPORT(group, 1)
+EXPORT(group, 2)
 EXPORT(group, 3)
 EXPORT(multiple, 0)
 EXPORT(multiple, 1)
