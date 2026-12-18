@@ -267,9 +267,9 @@ def race(lib, label, name, rows, refs, rounds):
         for m in refs
     }
     fastest = min(refs, key=med.get)
-    # The published singleton cases still take the same first probe.
-    # A direct division on every Forte input would also be a tie.
-    same = label == "single"
+    # Forte still uses the identical FMA expression. Group testing
+    # now extracts three coordinates in one word, even on a first hit.
+    same = label == "forte"
     passed = (
         not same
         and rounds == 21
