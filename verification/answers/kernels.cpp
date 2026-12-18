@@ -252,11 +252,13 @@ template <int mode> uint16_t group(const Input &in) {
         std::memcpy(&first, p + 1, sizeof first);
         unsigned low = (first * 0x01020004u) >> 24;
         // The three-bit result resolves nine of the fifteen possible positions.
-        if (__builtin_expect(low != 0, 1) || in.width == 3)
+        if (__builtin_expect(low != 0, 1))
             return low;
         if (in.width == 5)
             return 8u << p[16];
-        return 8u << (p[80] | (p[96] << 1));
+        if (in.width == 7)
+            return 8u << (p[80] | p[96] << 1);
+        return 0;
     }
     switch (in.width) {
     case 3:
