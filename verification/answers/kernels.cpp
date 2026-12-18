@@ -81,6 +81,30 @@ constexpr auto wide = wide_patterns();
 using Bits128 = U __attribute__((vector_size(16)));
 using Bits256 = U __attribute__((vector_size(32)));
 using Bits512 = U __attribute__((vector_size(64)));
+// Keep the empty-set test in the vector unit on x86.
+template <class Set> bool empty_support(const Set &v) {
+#if defined(__AVX512F__)
+    if constexpr (sizeof(Set) == 64) {
+        auto bits = reinterpret_cast<__m512i>(v);
+        return !_mm512_test_epi64_mask(bits, bits);
+    }
+#endif
+#if defined(__AVX2__)
+    if constexpr (sizeof(Set) == 32) {
+        auto bits = reinterpret_cast<__m256i>(v);
+        return _mm256_testz_si256(bits, bits);
+    }
+    if constexpr (sizeof(Set) == 16) {
+        auto bits = reinterpret_cast<__m128i>(v);
+        return _mm_testz_si128(bits, bits);
+    }
+#endif
+    U any = 0;
+    for (unsigned j = 0; j < sizeof(Set) / sizeof(U); ++j)
+        any |= v[j];
+    return !any;
+}
+
 template <class Set> uint16_t support(const Byte *p, unsigned count) {
     constexpr unsigned lanes = sizeof(Set) / sizeof(U);
     constexpr auto values = []() {
@@ -102,10 +126,7 @@ template <class Set> uint16_t support(const Byte *p, unsigned count) {
         if (p[2])
             clause |= read(p[2]);
         live &= clause;
-        U any = 0;
-        for (unsigned j = 0; j < lanes; ++j)
-            any |= live[j];
-        if (!any)
+        if (empty_support(live))
             return none;
     }
     for (unsigned j = 0; j < lanes; ++j)
@@ -193,28 +214,25 @@ template <unsigned n, bool gather> uint16_t coordinates(const Byte *p) {
 template <int mode> uint16_t linear(const Input &in) {
     auto p = static_cast<const Byte *>(in.data);
     if constexpr (mode == 0) {
-        // Read a translated low-coordinate basis in one of the high
-        // coordinate lines. Translation adds the same phase to each bit.
 #if defined(__AVX2__) && defined(__BMI2__)
-        // Move the low basis to one aligned neighborhood. Pack its
-        // signs and project only the requested positions.
+        // Shifting the load by one fits *both* boundary probes.
+        // Bit (2^j - 1) is the original j-th singleton. No translation.
 #if defined(__AVX512BW__)
-        auto x = _mm512_loadu_si512(p + 512);
+        auto x = _mm512_loadu_si512(p + 1);
         auto bits = _mm512_test_epi8_mask(x, x);
-        unsigned packed = _pext_u64(bits, 0x100010117ULL);
-        unsigned low = packed >> 1;
+        unsigned low = _pext_u64(bits, 0x800000008000808bULL);
 #else
-        auto x = _mm256_loadu_si256(reinterpret_cast<const __m256i_u *>(p + 512));
+        auto x = _mm256_loadu_si256(reinterpret_cast<const __m256i_u *>(p + 1));
         unsigned bits = _mm256_movemask_epi8(_mm256_slli_epi64(x, 7));
-        unsigned packed = _pext_u32(bits, 0x10117u);
-        unsigned low = (packed >> 1) | (p[544] << 5);
+        unsigned low = _pext_u32(bits, 0x8000808bu) | (p[64] << 6);
 #endif
-        unsigned anchor = packed & 1;
+        return low | (p[128] << 7) | (p[256] << 8) | (p[512] << 9);
 #else
+        // Translate the low-coordinate basis and remove its common phase.
         unsigned anchor = p[512];
         unsigned low = coordinates<6, true>(p + 512);
-#endif
         return (low | (p[64] << 6) | (p[128] << 7) | (p[256] << 8)) ^ (anchor * 575u);
+#endif
     } else
         return coordinates<10, mode == 2>(p);
 }
@@ -246,14 +264,12 @@ template <int mode> uint16_t group(const Input &in) {
         return 1u << (in.width - 1);
     }
     if constexpr (mode == 0) {
-        // A single word contains all three smallest singleton tests.
-        // On a miss, at most four items remain.
+        // A zero word rules out the first three items. Test the word
+        // before decoding it, so a miss needs no projection.
         uint32_t first;
         std::memcpy(&first, p + 1, sizeof first);
-        unsigned low = (first * 0x01020004u) >> 24;
-        // The three-bit result resolves nine of the fifteen possible positions.
-        if (__builtin_expect(low != 0, 1))
-            return low;
+        if (first)
+            return (first * 0x01020004u) >> 24;
         if (in.width == 5)
             return 8u << p[16];
         if (in.width == 7)
