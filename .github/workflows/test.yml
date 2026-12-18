@@ -30,6 +30,15 @@ jobs:
       - run: python -m build --wheel
       - run: python -m pip install "$(echo dist/*.whl)[agent,test]"
       - run: ruff check src tests verification && ruff format --check src tests verification
+      - name: Profile answer preparation and native kernels
+        run: python verification/answers/profiling.py "$RUNNER_TEMP/profile"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: profile-${{ matrix.os }}
+          path: |
+            ${{ runner.temp }}/profile/profile.json
+            ${{ runner.temp }}/profile/assembly.txt
+            ${{ runner.temp }}/profile/kernels.su
       - run: python -m pytest -q
       - run: cd "$RUNNER_TEMP" && faqe example
       - name: Replay pinned discovery benchmarks

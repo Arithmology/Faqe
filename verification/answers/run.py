@@ -198,7 +198,7 @@ def check(name, rows, observed):
             assert int(out) == target, (name, int(out), target)
 
 
-def race(lib, label, name, rows, refs, rounds):
+def prepare(lib, label, name, rows, refs):
     # The harness groups equivalent deterministic requests before timing.
     # No key or reference value is passed to the kernels.
     if label != "stress":
@@ -225,6 +225,12 @@ def race(lib, label, name, rows, refs, rounds):
         kernel.argtypes = (ct.POINTER(Input), ct.c_uint, ct.c_uint, ct.c_void_p)
         kernel.restype = None
         funcs[method] = kernel
+    return rows, funcs, output
+
+
+def race(lib, label, name, rows, refs, rounds):
+    rows, funcs, output = prepare(lib, label, name, rows, refs)
+    methods = tuple(funcs)
     rng = random.Random(74193)
     times = {m: [] for m in methods}
     for r in range(rounds + 1):
