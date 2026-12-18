@@ -516,11 +516,14 @@ template <int mode> double probability(const Input &in) {
         const double norm = std::fma(x[0], x[0], a);
 #if defined(__x86_64__)
         if constexpr (mode == 0) {
-            // d = 1 - norm. The omitted correction in a*(1+d)
-            // is the normalized probability times d^2, at most 2^-54.
+            // The only binary64 norms within 2^-53 of one are one
+            // and its predecessor. In the latter case the exact ratio
+            // rounds one ULP up for normal a and stays put for subnormals.
+            // Round the reciprocal increment upward to avoid a spurious
+            // halfway tie when a is an exact power of two.
             const double d = 1.0 - norm;
-            if (std::abs(d) <= 0x1p-27)
-                return std::fma(a, d, a);
+            if (std::abs(d) <= 0x1p-53)
+                return std::fma(a, d * 0x1.0000000000001p0, a);
         }
 #endif
         return a / norm;

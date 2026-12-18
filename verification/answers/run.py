@@ -190,13 +190,18 @@ def stress():
 
 def normalization_edges():
     """Exercise both sides of the short reciprocal's guard at many phases."""
-    for direction in (-1, 1):
-        radius = math.sqrt(1 + direction * 2.0**-27)
+    for offset in (-(2.0**-27), 0.0, 2.0**-27):
+        radius = math.sqrt(1 + offset)
         for step in (0.0, radius, math.inf):
             r = math.nextafter(radius, step)
             for i in range(65):
                 angle = i * math.pi / 64
                 yield [r * math.cos(angle), 0, 0, r * math.sin(angle)], [2, 3], 0
+    for exponent in (1, 2, 8, 24, 26, 27, 511, 512, 537):
+        b = 2.0**-exponent
+        a = math.sqrt(1 - b * b)
+        for towards in (0.0, a, math.inf):
+            yield [math.nextafter(a, towards), 0, 0, b], [2, 3], 0
 
 
 def check(name, rows, observed):
@@ -267,6 +272,13 @@ def race(lib, label, name, rows, refs, rounds):
                 measure(m, 1)
                 check(name, rows, output)
                 if name == "probability":
+                    if m == "candidate":
+                        # Only the two-coordinate path may skip division.
+                        saved = output.copy()
+                    elif m == "fma":
+                        for j, (x, _, _) in enumerate(rows):
+                            if len(x) == 4:
+                                assert output[j].tobytes() == saved[j].tobytes()
                     errors[m] = max(
                         abs(float(value) - row[2])
                         for value, row in zip(output, rows, strict=True)
