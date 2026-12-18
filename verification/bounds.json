@@ -1898,6 +1898,282 @@
           ]
         }
       ]
+    },
+    {
+      "id": "walk_series",
+      "statement": "At most one unweighted series per internal vertex and two leaf types, with up to 512 coefficients per series.",
+      "parameters": {
+        "z3": {
+          "variables": {
+            "leaves": "int",
+            "internal": "int",
+            "series": "int",
+            "coefficients": "int"
+          },
+          "assumptions": [
+            {
+              "coefficients": {
+                "leaves": 1
+              },
+              "op": "<=",
+              "rhs": 4096
+            },
+            {
+              "coefficients": {
+                "internal": 1,
+                "leaves": -1
+              },
+              "op": "<=",
+              "rhs": -1
+            },
+            {
+              "coefficients": {
+                "series": 1,
+                "internal": -1
+              },
+              "op": "<=",
+              "rhs": 2
+            },
+            {
+              "coefficients": {
+                "coefficients": 1,
+                "series": -512
+              },
+              "op": "<=",
+              "rhs": 0
+            }
+          ],
+          "target": {
+            "coefficients": {
+              "coefficients": 1
+            },
+            "op": "<=",
+            "rhs": 2097664
+          }
+        }
+      },
+      "stages": [
+        {
+          "solvers": [
+            "z3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "polynomial_stride",
+      "statement": "Shifting any lower-half byte by the butterfly stride stays inside the table.",
+      "parameters": {
+        "z3": {
+          "variables": {
+            "base": "int",
+            "stride": "int",
+            "size": "int",
+            "byte": "int"
+          },
+          "assumptions": [
+            {
+              "coefficients": {
+                "base": 1,
+                "stride": 2,
+                "size": -1
+              },
+              "op": "<=",
+              "rhs": 0
+            },
+            {
+              "coefficients": {
+                "byte": 1,
+                "base": -1,
+                "stride": -1
+              },
+              "op": "<=",
+              "rhs": -1
+            }
+          ],
+          "target": {
+            "coefficients": {
+              "byte": 1,
+              "stride": 1,
+              "size": -1
+            },
+            "op": "<=",
+            "rhs": -1
+          }
+        }
+      },
+      "stages": [
+        {
+          "solvers": [
+            "z3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "simon_insert",
+      "statement": "Inserting the parity pivot above the low part of a support rank stays below twice the support size.",
+      "parameters": {
+        "z3": {
+          "variables": {
+            "rank": "int",
+            "size": "int",
+            "low": "int",
+            "pivot": "int",
+            "insert": "int"
+          },
+          "assumptions": [
+            {
+              "coefficients": {
+                "rank": 1,
+                "size": -1
+              },
+              "op": "<=",
+              "rhs": -1
+            },
+            {
+              "coefficients": {
+                "rank": 1,
+                "low": -1,
+                "pivot": 1,
+                "size": -1
+              },
+              "op": "<=",
+              "rhs": 0
+            },
+            {
+              "coefficients": {
+                "insert": 1,
+                "pivot": -1
+              },
+              "op": "<=",
+              "rhs": 0
+            }
+          ],
+          "target": {
+            "coefficients": {
+              "rank": 2,
+              "low": -1,
+              "insert": 1,
+              "size": -2
+            },
+            "op": "<=",
+            "rhs": -1
+          }
+        }
+      },
+      "stages": [
+        {
+          "solvers": [
+            "z3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "amplitude_fold",
+      "statement": "The reflected partner of an interior phase bin lies strictly above the midpoint.",
+      "parameters": {
+        "z3": {
+          "variables": {
+            "index": "int",
+            "midpoint": "int",
+            "size": "int",
+            "partner": "int"
+          },
+          "assumptions": [
+            {
+              "coefficients": {
+                "index": 1,
+                "midpoint": -1
+              },
+              "op": "<=",
+              "rhs": -1
+            },
+            {
+              "coefficients": {
+                "midpoint": 2,
+                "size": -1
+              },
+              "op": "<=",
+              "rhs": 0
+            },
+            {
+              "coefficients": {
+                "size": 1,
+                "index": -1,
+                "partner": -1
+              },
+              "op": "<=",
+              "rhs": 0
+            }
+          ],
+          "target": {
+            "coefficients": {
+              "midpoint": 1,
+              "partner": -1
+            },
+            "op": "<=",
+            "rhs": -1
+          }
+        }
+      },
+      "stages": [
+        {
+          "solvers": [
+            "z3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "or_subset",
+      "statement": "The integer inverse CDF cannot select an ordinal larger than the last nonempty subset.",
+      "parameters": {
+        "z3": {
+          "variables": {
+            "bin": "int",
+            "scale": "int",
+            "rank": "int",
+            "subsets": "int"
+          },
+          "assumptions": [
+            {
+              "coefficients": {
+                "bin": 1,
+                "scale": -1
+              },
+              "op": "<=",
+              "rhs": -1
+            },
+            {
+              "coefficients": {
+                "rank": 1,
+                "bin": -1,
+                "scale": 1,
+                "subsets": -1
+              },
+              "op": "<=",
+              "rhs": 0
+            }
+          ],
+          "target": {
+            "coefficients": {
+              "rank": 1,
+              "subsets": -1
+            },
+            "op": "<=",
+            "rhs": -1
+          }
+        }
+      },
+      "stages": [
+        {
+          "solvers": [
+            "z3"
+          ]
+        }
+      ]
     }
   ]
 }

@@ -1,8 +1,11 @@
 import asyncio
 import sys
+from typing import get_args
 
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
+
+from faqe.benchmarks import DiscoveryTask
 
 
 def test_stdio():
@@ -27,13 +30,7 @@ def test_stdio():
             req = catalog.structuredContent["examples"]["maxcut"]
             result = await client.call_tool("solve", {"request": req})
             assert not result.isError and result.structuredContent["best"] == 6
-            for name in (
-                "simon",
-                "polynomial_learning",
-                "amplitude_estimation",
-                "backtracking",
-                "group_testing",
-            ):
+            for name in get_args(DiscoveryTask):
                 probe = catalog.structuredContent["examples"][name]
                 response = await client.call_tool("solve", {"request": probe})
                 assert (

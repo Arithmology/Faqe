@@ -7,7 +7,7 @@ import pytest
 from scipy.linalg import hadamard
 
 import faqe
-from faqe.discovery import _simon_law
+from faqe import discovery as alg
 
 
 def test_boolean_polynomials_exhaustive():
@@ -30,7 +30,11 @@ def test_simon_against_full_register():
         # |x>|0> -> |x>|f(x)> followed by H on the input.
         state = np.eye(16)[table] / 4
         expected = ((hadamard(16) @ state / 4) ** 2).sum(axis=1)
-        assert np.array_equal(_simon_law(table)[1], expected)
+        # Test both sides of the scalar/vector dispatch and the exact CDF
+        # order, including periods with non-adjacent set bits.
+        for shots in (1, 63, 64, 4096):
+            want = np.random.default_rng(s).choice(16, shots, p=expected)
+            assert alg.simon(table, shots, s)["samples"] == want.tolist()
         result = faqe.solve(dict(task="simon", table=table, seed=s, shots=48))
         assert result["period"] == s
         assert all(expected[x] > 0 for x in result["samples"])
@@ -141,3 +145,65 @@ def test_scope_and_controls():
     assert groups["controls"]["hardware"] is None
     assert groups["controls"]["reference"] == 1
     assert 0.95 < groups["controls"]["local"] < 1
+
+
+def test_group_spectrum_boundaries():
+    # Compare every CDF jump, including a zero-mass zero bin.
+    h = hadamard(64)
+    for mask in range(64):
+        oracle = np.array([1 - 2 * bool(x & mask) for x in range(64)])
+        cdf = np.cumsum((h @ oracle / 64) ** 2)
+        for u in set(cdf) | {0.0, 1.0}:
+            for v in (float(u), float(np.nextafter(u, -np.inf))):
+                if 0 <= v < 1:
+                    assert alg._or_draw(mask, v) == np.searchsorted(
+                        cdf, v, side="right"
+                    )
+
+
+def test_walk_shares_shapes_and_stops_at_terminal():
+    walk = alg._Walk(12, [], 9)
+    assert len(walk.states) == len(walk.shapes) == 12
+    assert walk.sizes[walk.root[0]] == 8191
+    assert not walk.series and not walk.probabilities
+    prob = walk.probability(walk.root[0], 12)
+    assert len(walk.series) == 12 and len(walk.probabilities) == 1
+    assert prob == pytest.approx(0.9230949630464724, abs=1e-11)
+    assert alg.backtracking(12, [], 9)["assignment"] == 0
+    assert alg.backtracking(12, [[]], 9)["nodes"] == 1
+    # The lowest precision cannot distinguish these two branches.
+    short = alg._Walk(12, [], 1)
+    assert short.probability(short.root[0], 12) == pytest.approx(24 / 25)
+    assert not short.series
+    tied = alg.backtracking(3, [[1, 2, 3]], 1)
+    assert tied["branches"][0] == [0.8, 0.8]
+    assert tied["assignment"] == 4
+
+
+def test_analytic_phase_edges():
+    for amplitudes, expected in (
+        ([1.0, 0.0], 0.0),
+        ([0.0, 1.0], 1.0),
+        ([1e-300, 1e-300], 0.5),
+    ):
+        r = alg.amplitude_estimation(amplitudes, [1], 12)
+        assert r["estimate"] == pytest.approx(expected)
+        assert sum(r["probabilities"]) == 1
+    rng = np.random.default_rng(16)
+    for bits in (1, 3, 6, 9, 12):
+        # Independent coherent rotation with Fourier readout, including off-grid peaks.
+        size = 1 << bits
+        for t in (
+            0.00001,
+            np.pi / 4 + 1e-10,
+            rng.uniform(0, np.pi / 2),
+            np.pi / 2 - 1e-9,
+        ):
+            u = np.array([np.cos(t), np.sin(t)])
+            angles = (1 + 2 * np.arange(size)) * t
+            history = np.stack((np.cos(angles), np.sin(angles)), axis=1)
+            probs = (np.abs(np.fft.fft(history, axis=0) / size) ** 2).sum(axis=1)
+            k = np.arange(size)
+            expected = np.bincount(np.minimum(k, size - k), weights=probs)
+            result = alg.amplitude_estimation(u, [1], bits)
+            assert np.allclose(result["probabilities"], expected, atol=1e-11, rtol=0)
