@@ -1,4 +1,6 @@
 // Alternative native probability kernel. Included only on ARM64.
+#include <limits>
+
 namespace {
 inline double from_bits(U bits) {
     double x;
@@ -9,8 +11,10 @@ inline double from_bits(U bits) {
 // Finite positive t and 0 <= a <= t. Represent a/t as a ratio
 // of two 53-bit integers and a shift, even for subnormals.
 __attribute__((noinline)) double rounded_ratio(double a, double t) {
-    if (a == 0 || !std::isfinite(t))
-        return a;
+    if (t == 0 || !std::isfinite(a) || std::isnan(t))
+        return std::numeric_limits<double>::quiet_NaN();
+    if (a == 0 || std::isinf(t))
+        return 0;
     constexpr U unit = 1ULL << 52;
     auto split = [](double x) {
         U bits = load(&x);
@@ -35,15 +39,15 @@ __attribute__((noinline)) double rounded_ratio(double a, double t) {
     double n = double(x.m) * from_bits(U(1023 + shift) << 52);
     double d = double(y.m);
     // Two reciprocal refinements and one quotient correction give
-    // an integer estimate within one unit. Resolve the last bit by
+    // an estimate at most one integer from the target. Round by
     // comparing the residue with half the divisor, including ties.
     double r = vrecped_f64(d);
     r *= vrecpsd_f64(d, r);
     r *= vrecpsd_f64(d, r);
     double q = n * r;
-    double k = std::nearbyint(std::fma(std::fma(-q, d, n), r, q));
-    double rem = std::fma(-k, d, n);
-    U m = U(k);
+    double nearest = std::nearbyint(std::fma(std::fma(-q, d, n), r, q));
+    double rem = std::fma(-nearest, d, n);
+    U m = U(nearest);
     double half = 0.5 * d;
     if (std::abs(rem) > half || (std::abs(rem) == half && (m & 1)))
         m = rem < 0 ? m - 1 : m + 1;
@@ -96,6 +100,8 @@ void probability_pair(const Input *rows, double *out) {
         auto u = weights(x), v = weights(y);
         a = vuzp2q_f64(u, v);
         t = vpaddq_f64(u, v);
+        // Keep the reciprocal, quotient, half-spacing and residual
+        // in the normal range. Smaller or larger scales use integers.
         if (__builtin_expect(vminvq_f64(a) >= 0x1p-400 && vmaxvq_f64(t) <= 0x1p400, 1)) {
             auto r = vrecpeq_f64(t);
             r *= vrecpsq_f64(t, r);
