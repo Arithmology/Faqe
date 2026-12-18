@@ -286,8 +286,14 @@ template <int mode> uint16_t group(const Input &in) {
         // before decoding it, so a miss needs no projection.
         uint32_t first;
         std::memcpy(&first, p + 1, sizeof first);
-        if (__builtin_expect(first != 0, 1))
+        if (__builtin_expect(first != 0, 1)) {
+#if defined(__BMI2__) && defined(__AVX512BW__)
+            // Pools 1, 2 and 4 are bits 0, 8 and 24 of this word.
+            return _pext_u32(first, 0x01000101);
+#else
             return (first * 0x01020004u) >> 24;
+#endif
+        }
         if (in.width == 5)
             return 8u << p[16];
         if (in.width == 7)
@@ -443,6 +449,21 @@ template <int mode> uint16_t period(const Input &in) {
                 _mm_movemask_ps(_mm_castsi128_ps(_mm_cmpeq_epi32(word, key))) & 14;
             return matches ? __builtin_ctz(matches) : 0;
         }
+#if defined(__AVX512F__)
+        if (size >= 16 && size <= 512) {
+            auto word = _mm512_loadu_si512(p);
+            auto key = _mm512_broadcastd_epi32(_mm512_castsi512_si128(word));
+            unsigned mask = _mm512_cmpeq_epi32_mask(word, key) & ~1u;
+            if (mask)
+                return __builtin_ctz(mask);
+            for (unsigned i = 16; i < size; i += 16) {
+                mask = _mm512_cmpeq_epi32_mask(_mm512_loadu_si512(p + i), key);
+                if (mask)
+                    return i + __builtin_ctz(mask);
+            }
+            return 0;
+        }
+#endif
         if (size <= 512) {
             auto word = _mm256_loadu_si256(reinterpret_cast<const __m256i_u *>(p));
             auto key = _mm256_broadcastd_epi32(_mm256_castsi256_si128(word));

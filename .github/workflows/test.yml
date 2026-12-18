@@ -63,3 +63,36 @@ jobs:
         with:
           name: faqe-wheel
           path: dist/*.whl
+  linux-sample:
+    if: github.event_name == 'pull_request' && github.head_ref == 'codex/apple-normalization'
+    strategy:
+      fail-fast: false
+      matrix:
+        slot: [1, 2, 3, 4]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install .
+      - run: python verification/answers/profiling.py "$RUNNER_TEMP/profile"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: profile-linux-${{ matrix.slot }}
+          path: |
+            ${{ runner.temp }}/profile/profile.json
+            ${{ runner.temp }}/profile/assembly.txt
+            ${{ runner.temp }}/profile/kernels.su
+      - run: |
+          python verification/answers/run.py > answers.json
+          python verification/answers/run.py > answers-2.json
+          python verification/answers/run.py > answers-3.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: answers-linux-${{ matrix.slot }}
+          path: answers*.json
