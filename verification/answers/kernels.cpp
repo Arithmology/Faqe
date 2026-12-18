@@ -89,6 +89,14 @@ template <class Set> bool empty_support(const Set &v) {
         return !_mm512_test_epi64_mask(bits, bits);
     }
 #endif
+#if defined(__AVX2__) && !defined(__AVX512F__)
+    if constexpr (sizeof(Set) == 64) {
+        __m256i halves[2];
+        std::memcpy(halves, &v, sizeof v);
+        auto bits = _mm256_or_si256(halves[0], halves[1]);
+        return _mm256_testz_si256(bits, bits);
+    }
+#endif
 #if defined(__AVX2__)
     if constexpr (sizeof(Set) == 32) {
         auto bits = reinterpret_cast<__m256i>(v);
@@ -223,7 +231,7 @@ template <int mode> uint16_t linear(const Input &in) {
         unsigned low = _pext_u64(bits, 0x800000008000808bULL);
 #else
         auto x = _mm256_loadu_si256(reinterpret_cast<const __m256i_u *>(p + 1));
-        unsigned bits = _mm256_movemask_epi8(_mm256_slli_epi64(x, 7));
+        unsigned bits = _mm256_movemask_epi8(_mm256_cmpeq_epi8(x, _mm256_set1_epi8(1)));
         unsigned low = _pext_u32(bits, 0x8000808bu) | (p[64] << 6);
 #endif
         return low | (p[128] << 7) | (p[256] << 8) | (p[512] << 9);
