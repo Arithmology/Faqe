@@ -30,6 +30,22 @@ jobs:
       - run: python -m build --wheel
       - run: python -m pip install "$(echo dist/*.whl)[agent,test]"
       - run: ruff check src tests verification && ruff format --check src tests verification
+      - name: Profile division-free Apple normalization
+        if: matrix.os == 'macos-15'
+        run: |
+          python verification/answers/profiling.py --division-free "$RUNNER_TEMP/arm"
+          for n in 1 2 3; do
+            python verification/answers/run.py --division-free > "$RUNNER_TEMP/arm/answers-$n.json"
+          done
+      - uses: actions/upload-artifact@v4
+        if: matrix.os == 'macos-15'
+        with:
+          name: division-free
+          path: |
+            ${{ runner.temp }}/arm/profile.json
+            ${{ runner.temp }}/arm/assembly.txt
+            ${{ runner.temp }}/arm/kernels.su
+            ${{ runner.temp }}/arm/answers-*.json
       - name: Profile answer preparation and native kernels
         run: python verification/answers/profiling.py "$RUNNER_TEMP/profile"
       - uses: actions/upload-artifact@v4

@@ -286,14 +286,8 @@ template <int mode> uint16_t group(const Input &in) {
         // before decoding it, so a miss needs no projection.
         uint32_t first;
         std::memcpy(&first, p + 1, sizeof first);
-        if (__builtin_expect(first != 0, 1)) {
-#if defined(__BMI2__) && defined(__AVX512BW__)
-            // Pools 1, 2 and 4 are bits 0, 8 and 24 of this word.
-            return _pext_u32(first, 0x01000101);
-#else
+        if (__builtin_expect(first != 0, 1))
             return (first * 0x01020004u) >> 24;
-#endif
-        }
         if (in.width == 5)
             return 8u << p[16];
         if (in.width == 7)
@@ -625,14 +619,17 @@ template <int mode> double probability(const Input &in) {
 
 // Repetition is solely for the timing harness. Prevent the compiler
 // from eliminating the writes or hoisting an answer across trials.
-template <auto solve, bool paired = false>
+template <auto solve, bool paired = false, auto solve_pair = nullptr>
 void run(const Input *rows, unsigned count, unsigned repeat, void *buffer) {
     using Answer = decltype(solve(rows[0]));
     auto answers = static_cast<Answer *>(buffer);
     for (unsigned j = 0; j < repeat; ++j) {
         std::atomic_signal_fence(std::memory_order_seq_cst);
         unsigned i = 0;
-        if constexpr (paired) {
+        if constexpr (solve_pair != nullptr) {
+            for (; i + 1 < count; i += 2)
+                solve_pair(rows + i, answers + i);
+        } else if constexpr (paired) {
             for (; i + 1 < count; i += 2) {
                 answers[i] = solve(rows[i]);
                 answers[i + 1] = solve(rows[i + 1]);
@@ -671,3 +668,7 @@ EXPORT(group, 2)
 EXPORT(group, 3)
 EXPORT(multiple, 0)
 EXPORT(multiple, 1)
+
+#if defined(__aarch64__)
+#include "apple_probability.hpp"
+#endif

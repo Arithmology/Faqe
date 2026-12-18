@@ -216,7 +216,7 @@ def check(name, rows, observed):
             assert int(out) == target, (name, int(out), target)
 
 
-def prepare(lib, label, name, rows, refs):
+def prepare(lib, label, name, rows, refs, division_free=False):
     # The harness groups equivalent deterministic requests before timing.
     # No key or reference value is passed to the kernels.
     if label != "stress":
@@ -241,7 +241,8 @@ def prepare(lib, label, name, rows, refs):
         )
     )
     for i, method in enumerate(methods):
-        kernel = getattr(lib, name + str(i))
+        alternate = division_free and name == "probability" and i == 0
+        kernel = getattr(lib, "probability_free" if alternate else name + str(i))
         kernel.argtypes = (ct.POINTER(Input), ct.c_uint, ct.c_uint, ct.c_void_p)
         kernel.restype = None
         funcs[method] = kernel
@@ -262,8 +263,8 @@ def check_pairs(name, rows, kernel):
         assert (answers[size:] == 65535).all()
 
 
-def race(lib, label, name, rows, refs, rounds):
-    rows, funcs, output = prepare(lib, label, name, rows, refs)
+def race(lib, label, name, rows, refs, rounds, division_free=False):
+    rows, funcs, output = prepare(lib, label, name, rows, refs, division_free)
     methods = tuple(funcs)
     rng = random.Random(74193)
     times = {m: [] for m in methods}
@@ -285,9 +286,17 @@ def race(lib, label, name, rows, refs, rounds):
                 output.view(np.uint8).fill(0xA5)
                 measure(m, 1)
                 check(name, rows, output)
+                if name == "probability" and division_free and m == "candidate":
+                    # Compare every output bit with the prior Apple reduction.
+                    direct = lib.probability0
+                    direct.argtypes = funcs[m].argtypes
+                    direct.restype = None
+                    prior = np.empty_like(output)
+                    direct(inp, len(rows), 1, prior.ctypes.data)
+                    assert prior.tobytes() == output.tobytes()
                 if name == "probability":
                     if m == "candidate":
-                        # Only the two-coordinate path may skip division.
+                        # Two-coordinate results must agree bit for bit.
                         saved = output.copy()
                     elif m == "fma":
                         for j, (x, _, _) in enumerate(rows):
@@ -315,9 +324,8 @@ def race(lib, label, name, rows, refs, rounds):
         for m in refs
     }
     fastest = min(refs, key=med.get)
-    # Apple uses the same FMA and divide as its control. Group testing
-    # extracts three coordinates in one word, even on a first hit.
-    same = label == "forte" and platform.machine() != "x86_64"
+    # The default Apple path uses the same FMA and divide as its control.
+    same = label == "forte" and platform.machine() != "x86_64" and not division_free
     passed = (
         not same
         and rounds == 21
@@ -366,7 +374,14 @@ def native_features(flags):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--rounds", type=int, choices=(1, 7, 21), default=21)
+    parser.add_argument(
+        "--division-free",
+        action="store_true",
+        help="test the ARM64 probability alternative",
+    )
     args = parser.parse_args()
+    if args.division_free and platform.machine() != "arm64":
+        parser.error("--division-free requires ARM64")
     if sys.byteorder != "little" or not __debug__:
         raise RuntimeError("Run on a little-endian host with Python checks enabled")
     flags = [
@@ -390,7 +405,9 @@ def main():
             check=True,
         )
         lib = ct.CDLL(str(binary))
-        results = [race(lib, *batch, args.rounds) for batch in workloads()]
+        results = [
+            race(lib, *batch, args.rounds, args.division_free) for batch in workloads()
+        ]
         assert [r["cases"] for r in results] == [
             9,
             64,
@@ -406,10 +423,18 @@ def main():
         ]
         counts = {}
         for name, rows, refs in stress():
-            race(lib, "stress", name, rows, refs, 1)
+            race(lib, "stress", name, rows, refs, 1, args.division_free)
             counts["group" if name == "multiple" else name] = len(rows)
         edges = list(states(normalization_edges()))
-        edge_report = race(lib, "stress", "probability", edges, ("direct", "fma"), 1)
+        edge_report = race(
+            lib,
+            "stress",
+            "probability",
+            edges,
+            ("direct", "fma"),
+            1,
+            args.division_free,
+        )
     wins = {
         name: all(results[j]["win"] for j in group)
         for name, group in {
@@ -430,6 +455,7 @@ def main():
                 flags=flags,
                 native_features=native_features(flags[:-1]),
                 rounds=args.rounds,
+                division_free=args.division_free,
                 checks=counts,
                 normalization_edges=len(edges),
                 edge_max_abs_error=edge_report["max_abs_error"],
