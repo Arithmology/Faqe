@@ -35,6 +35,12 @@ jobs:
       - name: Replay pinned discovery benchmarks
         if: matrix.os == 'ubuntu-latest'
         run: python verification/discovery.py > discovery.json
+      - name: Check answer kernels and time matched classical controls
+        run: python verification/answers/run.py > answers.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: answers-${{ matrix.os }}
+          path: answers.json
       - uses: actions/upload-artifact@v4
         if: matrix.os == 'ubuntu-latest'
         with:
