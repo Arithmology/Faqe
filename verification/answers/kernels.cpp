@@ -630,9 +630,13 @@ void run(const Input *rows, unsigned count, unsigned repeat, void *buffer) {
             for (; i + 1 < count; i += 2)
                 solve_pair(rows + i, answers + i);
         } else if constexpr (block > 1) {
-            for (; i + block <= count; i += block)
+            i = count - count % block;
+            const auto stop = rows + i;
+            auto dst = answers;
+            auto src = rows;
+            for (; src != stop; src += block, dst += block)
                 for (unsigned j = 0; j < block; ++j)
-                    answers[i + j] = solve(rows[i + j]);
+                    dst[j] = solve(src[j]);
         }
         for (; i < count; ++i)
             answers[i] = solve(rows[i]);
