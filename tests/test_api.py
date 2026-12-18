@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 
 import faqe
+from faqe.benchmarks import TASKS
 from faqe.circuits.exact import sample
 from faqe.datasets import DATA, fetch
 from faqe.knapsack import inputs
@@ -17,8 +18,13 @@ from faqe.reference import exact_cut, exact_knapsack
 
 
 def test_examples():
-    examples = faqe.catalog()["examples"]
-    assert len(examples) == 11
+    catalog = faqe.catalog()
+    examples = catalog["examples"]
+    assert (
+        set(examples)
+        == set(TASKS)
+        == set(catalog["schema"]["discriminator"]["mapping"])
+    )
     answers = {k: faqe.solve(req) for k, req in examples.items()}
     json.dumps(answers, allow_nan=False)
     assert answers["maxcut"]["best"] == 6

@@ -15,7 +15,7 @@ python -m pip install '.[agent]'
 faqe example
 ```
 
-With a wheel, install it directly using `python -m pip install './faqe-0.2.0-py3-none-any.whl[agent]'`. Omit `[agent]` if you only need Python and the CLI. After installation all eleven examples run offline, including a fresh 6-31G calculation for nitrogen.
+With a wheel, install it directly using `python -m pip install './faqe-0.2.1-py3-none-any.whl[agent]'`. Omit `[agent]` if you only need Python and the CLI. After installation all eleven examples run offline, including a fresh 6-31G calculation for nitrogen.
 
 ## Python API
 
@@ -81,4 +81,8 @@ python -m pytest -q
 milfoil verification/bounds.json
 ```
 
-The test suite uses a C++17 compiler for the standalone batch routing test. Milfoil is optional and checks 31 arithmetic side conditions. The [exact sampler tests](tests/test_exact.py) compare small cases with independent state vectors and check the joint law of ordered draws.
+The test suite uses a C++17 compiler for the standalone batch routing test. Milfoil is optional and checks 36 arithmetic side conditions. The [exact sampler tests](tests/test_exact.py) compare small cases with independent state vectors and check the joint law of ordered draws.
+
+## Adding an algorithm
+
+Use the [algorithm template](docs/ADDING_ALGORITHMS.md) for every new solver. It covers the API, independent controls, evidence, optimization, memory limits and release checks. The [five discovery solvers](docs/DISCOVERY.md#optimization-audit) are a worked example.

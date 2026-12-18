@@ -1,8 +1,8 @@
 """Replays and controls for discovery algorithms. Hardware never enters solve()."""
 
-import ast
 import json
 import math
+import mmap
 import re
 from itertools import combinations
 from statistics import mean
@@ -147,6 +147,36 @@ def _collision(table, shots, seed):
     return 0
 
 
+def _scores(values, histogram, ideal, n):
+    """Use one packed vote transform per block of complete batches."""
+    width = 4 * n
+    size = 1 << n
+    batches = len(values) // width
+    chunks = np.asarray(values[: batches * width]).reshape(batches, width)
+    hits = sum(alg._period(n, chunk) == size - 1 for chunk in chunks)
+    vote_hits = 0
+    block = max(1, 65536 // size)
+    for i in range(0, batches, block):
+        part = chunks[i : i + block]
+        # At most 48 observations per row. Every signed partial sum fits.
+        votes = np.zeros((len(part), size), dtype=np.int16)
+        np.add.at(votes, (np.arange(len(part))[:, None], part), 1)
+        stride = 1
+        while stride < size:
+            rows = votes.reshape(-1, 2, stride)
+            x, y = rows[:, 0], rows[:, 1]
+            x[:], y[:] = x + y, x - y
+            stride *= 2
+        # The true nonzero period must outrank every alternative. Ties fail.
+        vote_hits += int((votes[:, -1] > votes[:, 1:-1].max(axis=1)).sum())
+    return dict(
+        valid=float(histogram[ideal > 0].sum() / 8200),
+        tv=float(np.abs(histogram / 8200 - ideal).sum() / 2),
+        rank=hits / batches,
+        agreement=vote_hits / batches,
+    )
+
+
 def _simon():
     rows = []
     for n in range(2, 13):
@@ -158,38 +188,26 @@ def _simon():
         )
         for rep in (1, 2):
             seed = 1200 * n + rep
-            data = ast.literal_eval(fetch(f"aria-n{n}i{rep}.txt").read_text())
-            counts = np.zeros(size, dtype=int)
-            for x, p in data.items():
-                counts[x % size] += round(p * 8200)
+            # The pinned files are flat dictionaries of unsigned integer
+            # labels and numeric frequencies. Avoid a Python syntax tree.
+            raw = fetch(f"aria-n{n}i{rep}.txt").read_bytes()
+            pairs = np.fromstring(
+                raw.translate(bytes.maketrans(b"{}:,", b"    ")), sep=" "
+            ).reshape(-1, 2)
+            labels = pairs[:, 0].astype(np.int64)
+            if np.any(labels != pairs[:, 0]) or len(pairs) != raw.count(b":"):
+                raise ValueError("Invalid Aria labels")
+            counts = np.bincount(
+                labels % size, weights=np.rint(pairs[:, 1] * 8200), minlength=size
+            ).astype(int)
             if counts.sum() != 8200 or min(counts) < 0:
                 raise ValueError("Invalid Aria frequencies")
             recorded = np.repeat(np.arange(size), counts)
             np.random.default_rng(seed).shuffle(recorded)
             samples = alg.simon(table, 8200, seed)["samples"]
 
-            def scores(values, histogram):
-                batch = 4 * n
-                rank_hits = vote_hits = 0
-                batches = len(values) // batch
-                for j in range(batches):
-                    chunk = values[j * batch : (j + 1) * batch]
-                    rank_hits += alg._period(n, chunk) == size - 1
-                    # Noise sensitivity control. Score all nonzero candidates by
-                    # constraint agreement, without supplying the period. Ties fail.
-                    votes = alg._walsh(np.bincount(chunk, minlength=size))[1:]
-                    vote_hits += int(
-                        votes[-1] == votes.max() and (votes == votes[-1]).sum() == 1
-                    )
-                return dict(
-                    valid=float(histogram[ideal > 0].sum() / 8200),
-                    tv=float(np.abs(histogram / 8200 - ideal).sum() / 2),
-                    rank=rank_hits / batches,
-                    agreement=vote_hits / batches,
-                )
-
-            local = scores(samples, np.bincount(samples, minlength=size))
-            measured = scores(recorded, counts)
+            local = _scores(samples, np.bincount(samples, minlength=size), ideal, n)
+            measured = _scores(recorded, counts, ideal, n)
             rows.append(
                 dict(
                     n=n,
@@ -244,13 +262,58 @@ def _simon():
     )
 
 
+def _forte_columns():
+    """Read the AE prefix of the verified column-oriented Forte archive."""
+    decoder = json.JSONDecoder()
+    with (
+        fetch("forte-AQ.json").open("rb") as file,
+        mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ) as archive,
+    ):
+
+        def column(name, limit):
+            marker = f'"{name}":'.encode()
+            start = archive.find(marker)
+            if start < 0:
+                raise ValueError(f"Missing Forte column {name}")
+            pos = start + len(marker)
+            return archive[pos : pos + limit].decode("ascii")
+
+        types, _ = decoder.raw_decode(column("circuit_type", 8192))
+        keys = [key for key, kind in types.items() if kind == "ae"]
+        if keys != [str(i) for i in range(22)]:
+            raise ValueError("Unexpected Forte AE rows")
+        data = {}
+        for name in (
+            "circuit_name",
+            "repetition",
+            "circuit_width",
+            "ideal_probabilities",
+            "measured_variant_probabilities",
+            "variant_num_shots",
+        ):
+            # The pinned file has compact ASCII JSON. Decode exactly the
+            # requested rows, without allocating the 236 unrelated records.
+            text = column(
+                name, 524288 if name == "measured_variant_probabilities" else 8192
+            )
+            entries = data[name] = {}
+            pos = 1
+            for key in keys:
+                if text[pos - 1] != ("{" if pos == 1 else ","):
+                    raise ValueError("Unexpected Forte column format")
+                found, pos = decoder.raw_decode(text, pos)
+                if key != found or text[pos] != ":":
+                    raise ValueError("Misaligned Forte rows")
+                entries[key], pos = decoder.raw_decode(text, pos + 1)
+                pos += 1
+        return data
+
+
 def _amplitude():
-    data = json.loads(fetch("forte-AQ.json").read_text())
+    data = _forte_columns()
     instances = {}
     rows = []
     for row, name in data["circuit_name"].items():
-        if data["circuit_type"][row] != "ae":
-            continue
         n = data["circuit_width"][row]
         size = 1 << (n - 2)
         if name not in instances:
