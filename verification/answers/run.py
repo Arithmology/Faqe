@@ -16,9 +16,7 @@ from time import perf_counter_ns
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from performance import capture
-
+from faqe import discovery_benchmarks as fixtures
 from faqe.discovery_benchmarks import _anf, _collision, _satisfies, _sudoku
 
 
@@ -27,7 +25,7 @@ class Input(ct.Structure):
 
 
 def puzzles(cases):
-    for n, clauses, bits in cases:
+    for n, clauses, valid in cases:
         assert 1 <= n <= 9 and len(clauses) <= 32
         # Clause order inside a disjunction cannot affect its truth.
         # Grade against the original unmodified problem below.
@@ -36,9 +34,10 @@ def puzzles(cases):
         for i, c in enumerate(unique):
             assert len(c) <= 3 and all(0 < abs(x) <= n for x in c)
             data[i, : len(c)] = [x if x > 0 else 9 - x for x in c]
-        v = _sudoku(n)[0][2] if bits == 3 else None
         solutions = {
-            x for x in range(1 << n) if _satisfies(x, clauses) and (v is None or v(x))
+            x
+            for x in range(1 << n)
+            if _satisfies(x, clauses) and (valid is None or valid(x))
         }
         yield data, n, solutions or {65535}
 
@@ -55,7 +54,7 @@ def polynomials(cases):
             answer = tuple(
                 sum(1 << (m % 64) for m in terms if m // 64 == j) for j in range(4)
             )
-        yield np.array(table, dtype=np.uint8), d, answer
+        yield np.asarray(table, dtype=np.uint8), d, answer
 
 
 def periods(cases):
@@ -92,66 +91,69 @@ def pools(tables):
 
 
 def workloads():
-    # Capture each official generator once. The seed of a simulation
-    # does not change a deterministic answer on the same input.
-    cases = capture("backtracking")
+    # Consume the same generators as the simulation, without running any solvers.
+    grids = (_sudoku(n)[0] for n in range(1, 10))
     yield (
         "sudoku",
         "witness",
-        list(puzzles(cases[:9])),
+        list(puzzles(grids)),
         ("word_sat", "scalar_sat", "wide_sat"),
     )
     yield (
         "cnf",
         "witness",
-        list(puzzles(cases[9:])),
+        list(puzzles((7, cs, None) for cs in fixtures._cnfs())),
         ("word_sat", "scalar_sat", "wide_sat"),
     )
-    cases = capture("polynomial_learning")
-    yield "linear", "linear", list(polynomials(cases[:1024])), ("singletons", "gather")
+    yield (
+        "linear",
+        "linear",
+        list(polynomials(args for args, _ in fixtures._linear())),
+        ("singletons", "gather"),
+    )
     yield (
         "nonlinear",
         "nonlinear",
-        list(polynomials(cases[1024:])),
+        list(polynomials(args for args, _ in fixtures._nonlinear())),
         ("packed_anf", "byte_anf"),
     )
-    cases = capture("simon")
-    assert all(cases[i][0] == cases[i + 1][0] for i in range(0, 22, 2))
-    yield "aria", "period", list(periods(cases[:22:2])), ("find", "split", "direct_map")
+    refs = ("find", "split", "direct_map")
+    aria = ((fixtures._aria_table(n), 0, 0) for n in range(2, 13))
+    yield "aria", "period", list(periods(aria)), refs
     yield (
         "relabeled",
         "period",
-        list(periods(cases[22:])),
-        ("find", "split", "direct_map"),
+        list(periods(args for args, _ in fixtures._varied())),
+        refs,
     )
-    cases = capture("amplitude_estimation")
-    yield "forte", "probability", list(states(cases[:9])), ("direct", "fma")
-    yield "off_grid", "probability", list(states(cases[9:])), ("direct", "fma")
-    cases = capture("group_testing")
+    data = fixtures._forte_columns(inputs_only=True)
+    circuits = dict.fromkeys(
+        zip(data["circuit_name"].values(), data["circuit_width"].values(), strict=True)
+    )
+    forte = ((fixtures._forte_state(name, n), [2, 3], n - 2) for name, n in circuits)
+    off_grid = ((x, list(range(1, 16, 2)), 5) for x in fixtures._off_grid())
+    yield "forte", "probability", list(states(forte)), ("direct", "fma")
+    yield "off_grid", "probability", list(states(off_grid)), ("direct", "fma")
     ref = ("singletons", "coded_pools", "early_singletons")
-    yield "single", "group", list(pools(t[0] for t in cases[:3])), ref
-    all_items = (
-        [int(bool(x & (1 << i))) for x in range(1 << n)]
-        for n in (3, 5, 7)
-        for i in range(n)
-    )
+    yield "single", "group", list(pools(fixtures._pool(n, 1) for n in (3, 5, 7))), ref
+    all_items = (fixtures._pool(n, 1 << i) for n in (3, 5, 7) for i in range(n))
     yield "all_positions", "group", list(pools(all_items)), ref
-    unique = dict.fromkeys(bytes(t[0]) for t in cases[3:])
-    yield "multiple", "group", list(pools(list(t) for t in unique)), ("singletons",)
+    unique = (fixtures._pool(8, m) for m in range(256) if m.bit_count() >= 2)
+    yield "multiple", "multiple", list(pools(unique)), ("singletons",)
 
 
 def stress():
     """Independent checks outside the tuned timing corpus."""
     rng = random.Random(920819)
-    formulas = [(n, [[j] for j in range(1, n + 1)], 6) for n in range(1, 10)]
-    formulas.extend([(9, [[]], 6), (9, [], 6), (9, [[9], [-9]], 6)])
+    formulas = [(n, [[j] for j in range(1, n + 1)], None) for n in range(1, 10)]
+    formulas.extend([(9, [[]], None), (9, [], None), (9, [[9], [-9]], None)])
     for i in range(160):
         n = 1 + i % 9
         clauses = [
             [rng.choice((-1, 1)) * rng.randint(1, n) for _ in range(rng.randint(1, 3))]
             for _ in range(rng.randint(1, 32))
         ]
-        formulas.append((n, clauses, 6))
+        formulas.append((n, clauses, None))
     yield "witness", list(puzzles(formulas)), ("word_sat", "scalar_sat", "wide_sat")
     monomials = (
         ([int(x & m == m) for x in range(256)], max(2, m.bit_count()))
@@ -174,7 +176,7 @@ def stress():
 
     yield "period", list(periods(labeled())), ("find", "split", "direct_map")
     yield (
-        "group",
+        "multiple",
         list(pools([int(bool(x & m)) for x in range(256)] for m in range(256))),
         ("singletons",),
     )
@@ -184,6 +186,22 @@ def stress():
         for _ in range(128)
     )
     yield "probability", list(states(vectors)), ("direct", "fma")
+
+
+def normalization_edges():
+    """Exercise both sides of the short reciprocal's guard at many phases."""
+    for offset in (-(2.0**-27), 0.0, 2.0**-27):
+        radius = math.sqrt(1 + offset)
+        for step in (0.0, radius, math.inf):
+            r = math.nextafter(radius, step)
+            for i in range(65):
+                angle = i * math.pi / 64
+                yield [r * math.cos(angle), 0, 0, r * math.sin(angle)], [2, 3], 0
+    for exponent in (1, 2, 8, 24, 26, 27, 511, 512, 537):
+        b = 2.0**-exponent
+        a = math.sqrt(1 - b * b)
+        for towards in (0.0, a, math.inf):
+            yield [math.nextafter(a, towards), 0, 0, b], [2, 3], 0
 
 
 def check(name, rows, observed):
@@ -198,7 +216,7 @@ def check(name, rows, observed):
             assert int(out) == target, (name, int(out), target)
 
 
-def race(lib, label, name, rows, refs, rounds):
+def prepare(lib, label, name, rows, refs):
     # The harness groups equivalent deterministic requests before timing.
     # No key or reference value is passed to the kernels.
     if label != "stress":
@@ -211,6 +229,8 @@ def race(lib, label, name, rows, refs, rounds):
                 unique[key] = (x, n, target)
         rows = list(unique.values())
     assert rows and len(rows) <= 1024
+    if name in {"group", "multiple"}:
+        assert all((n == 8) == (name == "multiple") for _, n, _ in rows)
     methods = ("candidate", *refs)
     funcs = {}
     output = (
@@ -225,8 +245,15 @@ def race(lib, label, name, rows, refs, rounds):
         kernel.argtypes = (ct.POINTER(Input), ct.c_uint, ct.c_uint, ct.c_void_p)
         kernel.restype = None
         funcs[method] = kernel
+    return rows, funcs, output
+
+
+def race(lib, label, name, rows, refs, rounds):
+    rows, funcs, output = prepare(lib, label, name, rows, refs)
+    methods = tuple(funcs)
     rng = random.Random(74193)
     times = {m: [] for m in methods}
+    errors = {}
     for r in range(rounds + 1):
         rng.shuffle(rows)
         inp = (Input * len(rows))(
@@ -244,6 +271,18 @@ def race(lib, label, name, rows, refs, rounds):
                 output.view(np.uint8).fill(0xA5)
                 measure(m, 1)
                 check(name, rows, output)
+                if name == "probability":
+                    if m == "candidate":
+                        # Only the two-coordinate path may skip division.
+                        saved = output.copy()
+                    elif m == "fma":
+                        for j, (x, _, _) in enumerate(rows):
+                            if len(x) == 4:
+                                assert output[j].tobytes() == saved[j].tobytes()
+                    errors[m] = max(
+                        abs(float(value) - row[2])
+                        for value, row in zip(output, rows, strict=True)
+                    )
                 if rounds > 1:
                     while measure(m, repeats) < 1_000_000:
                         repeats *= 2
@@ -260,9 +299,9 @@ def race(lib, label, name, rows, refs, rounds):
         for m in refs
     }
     fastest = min(refs, key=med.get)
-    # Both FMA solvers use identical arithmetic on Forte. On the three
-    # published singletons our first query matches early termination.
-    same = label in {"forte", "single"}
+    # Apple uses the same FMA and divide as its control. Group testing
+    # extracts three coordinates in one word, even on a first hit.
+    same = label == "forte" and platform.machine() != "x86_64"
     passed = (
         not same
         and rounds == 21
@@ -272,6 +311,7 @@ def race(lib, label, name, rows, refs, rounds):
         dataset=label,
         cases=len(rows),
         median_ns=med,
+        max_abs_error=errors,
         wins=wins,
         fastest_reference=fastest,
         ratio=med[fastest] / med["candidate"],
@@ -329,7 +369,9 @@ def main():
         counts = {}
         for name, rows, refs in stress():
             race(lib, "stress", name, rows, refs, 1)
-            counts[name] = len(rows)
+            counts["group" if name == "multiple" else name] = len(rows)
+        edges = list(states(normalization_edges()))
+        edge_report = race(lib, "stress", "probability", edges, ("direct", "fma"), 1)
     wins = {
         name: all(results[j]["win"] for j in group)
         for name, group in {
@@ -350,6 +392,8 @@ def main():
                 flags=flags,
                 rounds=args.rounds,
                 checks=counts,
+                normalization_edges=len(edges),
+                edge_max_abs_error=edge_report["max_abs_error"],
                 task_wins=wins,
                 results=results,
             ),

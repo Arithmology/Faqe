@@ -10,47 +10,72 @@ Compare a computation of the application answer with the strongest direct method
 - Use seven pairs for the pilot, then 21 randomized rounds with the same case order per method in each round. Report medians and ranges. A win requires a median improvement of at least 5% against every comparator and faster times in at least 18 of 21 rounds against each. Require primary and control wins to count a task. On the tiny one-positive group test also require all item positions, since the archive uses only the first.
 - Bound workspace by the stated problem size. Use only requested cases. Do not retain earlier input answers. Benchmarks intentionally repeat entire runs for timing. Report the limits of these measurements and keep negative results.
 
-## Result on Apple M1 Max
+## Cross-platform results
 
-Two of five application tasks cleared the rule on this machine. Each of the 1,726 timed inputs across the eleven cohorts passed the answer check. A further 1,251 cases checked correctness outside timing. The [raw 21 rounds](m1-max.json) include every control, the compiler, iteration counts and per-round times.
+On 18 December 2026, [revision 9b43f88](https://github.com/mikkokotila/faqe/actions/runs/50292874253) cleared all five tasks in three independent processes on Linux x86-64 (AMD EPYC 9V74, GCC 15.2). The virtual M2 Pro cleared three in each process. The M1 Max cleared three, two and four. Both Apple systems used Apple Clang 17. These runs shared all eleven input fingerprints.
 
-| Application | Input cohort | Cases | Candidate ns | Fastest tested control ns | Ratio | Pass |
-|---|---|---:|---:|---:|---:|---|
-| Backtracking | Sudoku | 9 | 10.72 | 11.10 | 1.03× | No |
-| | Random CNF | 64 | 23.36 | 32.96 | 1.41× | Yes |
-| Polynomial | Linear masks | 1,024 | 2.95 | 3.61 | 1.22× | Yes |
-| | Degrees 2–4 | 96 | 11.38 | 13.44 | 1.18× | Yes |
-| Simon | Aria oracle inputs | 11 | 23.49 | 32.23 | 1.37× | Yes |
-| | Relabeled tables | 122 | 8.07 | 9.03 | 1.12× | Yes |
-| Amplitude | Forte states | 7 | 0.58 | 0.58 | Same arithmetic | No |
-| | Off-grid states | 128 | 1.41 | 1.54 | 1.09× | Yes |
-| Group testing | Published cases | 3 | 0.76 | 1.00 | Same first probe as early exit | No |
-| | All one-positive positions | 15 | 1.31 | 1.19 | 0.91× | No |
-| | Two or more positives | 247 | 1.09 | 1.84 | 1.69× | Yes |
+Each entry gives the median of three control-to-candidate ratios, then the number of 21-round comparisons that passed. Higher ratios favor the candidate. A task passes only when every required cohort passes in the same process.
 
-Numbers are median throughput per prepared input in a hot batch. Ratios divide control time by candidate time. They exclude Python validation, constructing and deduplicating the batch, generating reference answers, compiling and starting the process. These are small, cache-sensitive kernels. The pilots informed the implementations on the same cohorts. The 21 timing rounds test repeatability, not generalization. A check can pass on one CPU and fail on another.
+| Cohort | M1 Max | M2 Pro | Linux EPYC |
+|---|---:|---:|---:|
+| Sudoku | 1.15× · 3/3 | 1.14× · 3/3 | 1.16× · 3/3 |
+| Random CNF | 1.18× · 3/3 | 1.19× · 3/3 | 1.48× · 3/3 |
+| Linear masks | 1.23× · 3/3 | 1.20× · 3/3 | 1.10× · 3/3 |
+| Degrees 2–4 | 1.18× · 3/3 | 1.14× · 3/3 | 3.80× · 3/3 |
+| Aria tables | 1.37× · 2/3 | 1.27× · 3/3 | 1.52× · 3/3 |
+| Relabeled tables | 1.27× · 3/3 | 1.35× · 3/3 | 1.41× · 3/3 |
+| Forte states | 1.00× · 0/3 | 1.00× · 0/3 | 1.30× · 3/3 |
+| Off-grid states | 1.09× · 3/3 | 1.10× · 3/3 | 1.97× · 3/3 |
+| Published single positives | 1.84× · 3/3 | 1.42× · 3/3 | 1.28× · 3/3 |
+| All positive positions | 1.10× · 1/3 | 1.03× · 0/3 | 1.15× · 3/3 |
+| Multiple positives | 1.33× · 3/3 | 1.37× · 3/3 | 1.12× · 3/3 |
 
-## What was computed
+Apple's Forte path tied the fused control by construction. The all-positions result varied with the input order. In the separate rotating-order diagnostic its control-to-candidate ratio was 1.00× on the M1 Max, 0.97× on the M2 Pro and 1.08× on EPYC. The fastest control can change with the CPU and compiler. In particular, the Linux polynomial result used AVX-512BW. It does not characterize all x86 processors. The cohorts informed the pilot choices, so these repeats measure stability on this corpus.
 
-These are classical experiments on a restricted set of promised inputs. A candidate computes only the requested answer. It does not reproduce the intermediate quantum state, query complexity, noise or distribution. FAQE's [full discovery replay](../../docs/DISCOVERY.md) remains the independent check of simulation quality. The experiment is outside the installed package.
+The maximum absolute probability error in these runs was 1.12 × 10⁻¹⁶ or less. All tested two-coordinate results matched the fused division control bit for bit. Using the compiler's stack reports, the largest single candidate frame was 4,256 bytes on the M1 Max and 4,192 on Linux. A frame excludes callees and is not a process memory limit.
 
-- **Backtracking** intersects literal support in one 64- or 128-bit set. For larger formulas it factors out clauses shared across all 128-assignment blocks and applies the remaining constraints only as each block is needed. Controls are scalar search and independent 64- and 128-bit evaluation. Up to nine variables and 32 clauses of at most three literals are allowed. The candidate retains at most 32 residual masks and 32 tile selectors. Each returned witness is checked against the original clauses and, for Sudoku, the actual grid. The empty result requires an exhaustive independent check.
-- **Polynomial learning** shifts six basis probes into the same neighborhood as a seventh, then removes the shared phase. A multiply extracts four bits in one load. For degree d the coefficient at S only depends on input values at subsets of S. Rows whose five upper bits have weight above d cannot contribute. Omit these rows, run the packed transform and clear coefficients outside the degree promise. Controls use direct and packed coordinate reads or full byte and [bitwise Boolean transforms](https://arxiv.org/abs/1905.08649). The nonlinear result occupies four 64-bit words.
-- **Simon** uses the [complementary subspaces method](https://arxiv.org/abs/2104.14436) on small explicit educational tables with n-bit labels. A one-byte tag encodes which half supplied a label and its index within that half. This halves the inverse-map workspace compared with 16-bit indices. Only the first collision is needed. The controls scan for the label at zero, use a hash table, or use a direct 16-bit map. Both direct maps get the same fixed-size initialization optimizations. Widths run from 2 through 12, with up to 127 probes and 4,096 candidate tag bytes.
-- **Amplitude estimation** on the two nonzero Forte coordinates reduces to the direct ratio of squared amplitudes. Both the candidate and a control use the same fused multiply-add, so no win is possible on that row under the rule. For random states, four independent pairs of reductions sum the even and odd weights. Controls use ordinary and fused accumulation. The target is the normalized probability, graded with decimal arithmetic.
-- **Group testing** checks the first item under a one-positive promise and uses binary pools on the unresolved items. Multiple positives use the packed coordinate projection. Controls query individual items, use early termination when justified, or code the index directly in pooled answers. The three published one-positive masks all select the first item. The candidate and early termination perform the same first probe, so the timing difference cannot establish an improvement on that cohort.
+The previous [M1 Max measurements](m1-max.json) and [implementation](https://github.com/mikkokotila/faqe/tree/29fb210/verification/answers) used the same win threshold. They passed two tasks. All candidate and control implementations in this experiment run on a classical CPU. These timings do not establish an advantage over every classical implementation or quantum hardware.
+
+### Profile before and after
+
+The [initial profiles](https://github.com/mikkokotila/faqe/actions/runs/50291002876) exposed two separate costs. Constructing the answer inputs ran five complete simulations, including archive scoring. In the native code, literal support intersection, byte packing, table initialization and control flow dominated different cohorts. Rotating the relabeled tables more than doubled the M1 Max candidate time in the first matched-call diagnostic.
+
+The runner now consumes shared generators directly and loads only circuit metadata and QASM for Forte. With the previous wheel and a fixed Python hash seed, the ordered input bytes matched in every cohort. Sudoku now sorts shared digits so that process hash randomization cannot change clause order.
+
+| M1 Max, cached inputs | 0.2.1 | 0.2.2 |
+|---|---:|---:|
+| Build and grade answer cohorts, median of seven | 727 ms | 93 ms |
+| Peak traced bytes during that step | 12,373,432 | 1,679,500 |
+| Full simulation replay, median of seven pairs | 516 ms | 458 ms |
+
+The full replay includes generating cases, archive reads, controls and scoring. Across all 5,682 solver calls, the paired output check found no change. The revised wheel contains the shared generators. Native answer kernels remain a separate experiment in the checkout. Setup and native timing use different units and scopes.
+
+## Reductions and controls
+
+- **Backtracking** intersects one support set per clause and stops on an empty set. Widths up to six use one word. Seven to nine variables use 128 to 512 bits across registers. A missing third literal needs no table read. The candidate holds no array of residual clauses. Scalar search and two independent tiled controls grade up to 32 clauses with at most three literals. Every returned assignment must also pass the original clauses and, for Sudoku, the grid. An independent exhaustive check grades empty results.
+- **Polynomial learning** reads a shifted basis, then cancels one shared phase. Where available, x86 uses byte masks and bit extraction. Otherwise a single product routes four bytes without carries. Nonlinear coefficients depend only on subsets of their indices. AVX-512BW loads the degree-bounded subset and transforms four packed words in parallel. Other builds omit whole rows outside that set before transforming and masking. Controls use singleton reads, a packed gather, and full byte or [bitwise Boolean transforms](https://arxiv.org/abs/1905.08649).
+- **Simon** handles explicit educational tables with 2–12 input bits and labels in the table range. AVX2 and NEON compare the label at zero with successive full vectors through size 512. The larger-table path uses [complementary subspaces](https://arxiv.org/abs/2104.14436). Store only the first subspace in a one-byte inverse map. Every possible shift has one low and one high part, so the second subspace only reads the map. Stop at the first collision. Controls use a direct scan, hashing and a 16-bit inverse map.
+- **Amplitude estimation** returns the normalized probability. The two-coordinate Apple kernel uses the same multiply, FMA and division as its control. It cannot count as a win. On x86 the candidate uses a correctly rounded shortcut for two adjacent norms and divides otherwise. Four independent reductions accumulate odd and even weights on 16-coordinate inputs. AVX2 with FMA preserves the scalar pairing. Controls use ordinary and fused accumulation. All methods face the decimal reference, with an additional bitwise comparison to fused division on four-coordinate states.
+- **Group testing** uses the declared one-positive or multiple-positive contract once per batch for every method. One four-byte read recovers the first three singleton answers by multiplication. Each product byte is at most seven, so no carry can contaminate the selected byte. A miss leaves at most four items, resolved with one or two binary pools. Multiple positives use the packed coordinate projection. Controls include singleton queries, early termination and coded pools. A time win on the published inputs would not beat the single logical probe needed by early termination.
+
+### Why the x86 shortcut preserves rounding
+
+Let a be the rounded good-state weight and t the fused norm. The only binary64 numbers within 2⁻⁵³ of one are one and its predecessor. In the first case a/t equals a. In the second case the exact increment over a is a/(2⁵³−1). In units of the last place, for significand integer k, that is k/(2⁵³−1). For a normal weight it lies strictly above ½ and at most one. For a subnormal weight it lies below ½. The fused expression uses the increment a × 2⁻⁵³ × (1+2⁻⁵²), on the same side of both rounding boundaries. The last factor avoids a spurious halfway tie at powers of two. This argument assumes the default round-to-nearest mode and gradual underflow. The other norms use the original division. A wider first-order approximation passed the old tolerance but doubled the worst boundary error in a pilot. It was discarded.
 
 ## Reproduction and limits
 
-Use the installed FAQE wheel and a little-endian host with a C++17 compiler supporting 128-bit integers. Run from the repository root.
+Use the installed FAQE 0.2.2 wheel with the checkout and a little-endian host with a C++17 compiler supporting 128-bit integers and vector extensions.
 
 ```sh
 python verification/discovery.py > discovery.json
 python verification/answers/run.py > answers.json
+python verification/answers/profiling.py dist/profile
 ```
 
-The first command grades the original simulations on every published run. The second captures the same solver inputs through the existing generators. It folds repeated seeds and equivalent deterministic questions before timing both sides. The 22 Aria runs give 11 tables, 128 randomized cases give 122 distinct tables and nine Forte circuits give seven distinct input states. Phase precision matters to the simulation but leaves the direct probability unchanged. Repeated disjunctions differing only in literal order are also folded. No result or grade enters the native input. The first 21-round trial had retained six repeated Simon inputs and two repeated amplitude states. Removing them and the duplicate clauses left the same two task wins.
+The [discovery replay](../../docs/DISCOVERY.md) retains every original run and score. Only Simon and amplitude estimation have raw matching hardware measurements. Polynomial and group testing have narrower published results. Backtracking has no matching hardware record. The answer comparison times prepared inputs and excludes compilation, validation, transport and independent grading. No answer or archive score enters a native call. Run with `--rounds 1` for correctness or `--rounds 7` for a pilot.
 
-Each kernel handles the requested batch in order. There is no queue of future requests, retained history between invocations, heap allocation in the candidate kernels or randomized retry. Operations on a packed word can include unused lanes. These properties concern logical work, without claims about processor speculation or every elementary operation. The largest candidate stack frame reported by Apple Clang with `-fstack-usage` was 4,224 bytes. That excludes the shared input, output, test harness, compiler constants and any library callees. The native harness caps a timed batch at 1,024 rows. Dense truth tables still grow exponentially with input width.
+Profiling supports Apple Silicon and Linux x86-64. It writes setup measurements, input fingerprints, program-counter samples, disassembly and compiler stack reports. Sampling runs separately from timing. The order diagnostic uses an equal number of native calls for both tests, either holding order fixed or cycling through up to 64 permutations. Its seven pairs are a sensitivity check outside the original 21-round rule. Sample counts show where execution was observed, without attributing individual hardware stalls.
 
-Use `--rounds 1` for correctness only. CI archives a full comparison per operating system. Incorrect answers fail CI. Performance is reported separately from correctness.
+The native solver handles only the supplied rows in order. It retains no history, allocates no heap storage and runs no retries or competing solvers. The largest explicit scratch structure is the 4,096-byte tag array. The harness limits a batch to 1,024 rows. Dense inputs still grow exponentially with width. Packed operations can cover unused lanes. These bounds exclude the inputs, output, test driver, static masks and compiler or library overhead. They make no claims about processor speculation or globally minimal work.
+
+CI archives three fresh processes per platform and the independent profile. Each process checks 1,726 timed inputs, 1,251 additional cases and 612 normalization boundary cases. Any incorrect result fails CI. Timing is reported separately.

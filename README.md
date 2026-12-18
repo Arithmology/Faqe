@@ -15,7 +15,7 @@ python -m pip install '.[agent]'
 faqe example
 ```
 
-With a wheel, install it directly using `python -m pip install './faqe-0.2.1-py3-none-any.whl[agent]'`. Omit `[agent]` if you only need Python and the CLI. After installation all eleven examples run offline, including a fresh 6-31G calculation for nitrogen.
+With a wheel, install it directly using `python -m pip install './faqe-0.2.2-py3-none-any.whl[agent]'`. Omit `[agent]` if you only need Python and the CLI. After installation all eleven examples run offline, including a fresh 6-31G calculation for nitrogen.
 
 ## Python API
 

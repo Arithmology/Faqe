@@ -51,21 +51,27 @@ def _anf(table, degree):
     return np.flatnonzero(a).tolist()
 
 
+def _linear():
+    points = np.arange(1024, dtype=np.uint16)
+    for mask in range(1024):
+        table = np.bitwise_count(points & mask) & 1
+        yield (table, 1), [1 << i for i in range(10) if mask >> i & 1]
+
+
+def _nonlinear():
+    rng = np.random.default_rng(3742)
+    points = np.arange(256, dtype=np.uint16)
+    for d in (2, 3, 4):
+        eligible = np.array([j for j in range(256) if j.bit_count() <= d])
+        for _ in range(32):
+            terms = eligible[rng.random(len(eligible)) < 0.25]
+            # Evaluate the monomials directly, independent of the inversion used to grade.
+            values = (points[:, None] & terms) == terms
+            table = values.sum(axis=1, dtype=np.uint8) & 1
+            yield (table, d), terms.tolist()
+
+
 def _poly():
-    def linear():
-        for mask in range(1024):
-            table = [(mask & i).bit_count() % 2 for i in range(1024)]
-            yield (table, 1), [1 << i for i in range(10) if mask >> i & 1]
-
-    def nonlinear():
-        rng = np.random.default_rng(3742)
-        for d in (2, 3, 4):
-            eligible = [j for j in range(256) if j.bit_count() <= d]
-            for _ in range(32):
-                terms = [j for j in eligible if rng.random() < 0.25]
-                table = [sum(x & t == t for t in terms) % 2 for x in range(256)]
-                yield (table, d), terms
-
     def learn(table, d):
         return alg.polynomial_learning(table, d)["terms"]
 
@@ -79,22 +85,23 @@ def _poly():
         source="https://arxiv.org/pdf/1903.08181#page=4",
         device="11-ion processor",
         metric="exact_mask_rate",
-        **_paired(linear(), learn, linear_control),
+        **_paired(_linear(), learn, linear_control),
         reference_method="singleton lookups",
         hardware=0.78,
         controls=dict(
             hardware=None,
             scope="8 bits, degree bounds 2 through 4",
             reference_method="Möbius transform",
-            **_paired(nonlinear(), learn, _anf),
+            **_paired(_nonlinear(), learn, _anf),
         ),
     )
 
 
-def _groups():
-    def make(n, mask):
-        return [int(bool(x & mask)) for x in range(1 << n)]
+def _pool(n, mask):
+    return [int(bool(x & mask)) for x in range(1 << n)]
 
+
+def _groups():
     def items(mask):
         return [i for i in range(mask.bit_length()) if mask >> i & 1]
 
@@ -107,9 +114,9 @@ def _groups():
 
     # Table 3. All three weight-one oracles, where BV and pooled OR coincide.
     rates = {3: 0.42, 5: 0.70, 7: 0.54}
-    published = [((make(n, 1), 1, n), [0]) for n in rates]
+    published = [((_pool(n, 1), 1, n), [0]) for n in rates]
     stress = (
-        ((make(8, s), 16, seed), items(s))
+        ((_pool(8, s), 16, seed), items(s))
         for s in range(256)
         if s.bit_count() >= 2
         for seed in range(16)
@@ -125,7 +132,11 @@ def _groups():
         hardware=mean(rates.values()),
         reference_method="singleton lookups",
         initial_control=_paired(
-            (((make(8, s), 16, s), items(s)) for s in range(256) if s.bit_count() >= 2),
+            (
+                ((_pool(8, s), 16, s), items(s))
+                for s in range(256)
+                if s.bit_count() >= 2
+            ),
             learn,
             singletons,
         ),
@@ -177,12 +188,32 @@ def _scores(values, histogram, ideal, n):
     )
 
 
+def _varied():
+    rng = np.random.default_rng(17431)
+    for n in range(2, 10):
+        for _ in range(16):
+            period = int(rng.integers(1 << n))
+            perm = rng.permutation(1 << n).tolist()
+            yield (
+                (
+                    [perm[min(x, x ^ period)] for x in range(1 << n)],
+                    4 * n,
+                    int(rng.integers(1 << 32)),
+                ),
+                period,
+            )
+
+
+def _aria_table(n):
+    # The published circuit copies x then XORs its first bit into all outputs.
+    return [x ^ ((x & 1) * ((1 << n) - 1)) for x in range(1 << n)]
+
+
 def _simon():
     rows = []
     for n in range(2, 13):
         size = 1 << n
-        # The published circuit copies x then XORs its first bit into all outputs.
-        table = [x ^ ((x & 1) * (size - 1)) for x in range(size)]
+        table = _aria_table(n)
         ideal = np.array(
             [2 / size if x.bit_count() % 2 == 0 else 0 for x in range(size)]
         )
@@ -219,21 +250,6 @@ def _simon():
                 )
             )
 
-    def varied():
-        rng = np.random.default_rng(17431)
-        for n in range(2, 10):
-            for _ in range(16):
-                period = int(rng.integers(1 << n))
-                perm = rng.permutation(1 << n).tolist()
-                yield (
-                    (
-                        [perm[min(x, x ^ period)] for x in range(1 << n)],
-                        4 * n,
-                        int(rng.integers(1 << 32)),
-                    ),
-                    period,
-                )
-
     return dict(
         mode="archive",
         evidence="measured",
@@ -257,12 +273,12 @@ def _simon():
         controls=dict(
             scope="randomized labels and periods",
             hardware=None,
-            **_paired(varied(), lambda *args: alg.simon(*args)["period"], _collision),
+            **_paired(_varied(), lambda *args: alg.simon(*args)["period"], _collision),
         ),
     )
 
 
-def _forte_columns():
+def _forte_columns(*, inputs_only=False):
     """Read the AE prefix of the verified column-oriented Forte archive."""
     decoder = json.JSONDecoder()
     with (
@@ -283,14 +299,15 @@ def _forte_columns():
         if keys != [str(i) for i in range(22)]:
             raise ValueError("Unexpected Forte AE rows")
         data = {}
-        for name in (
-            "circuit_name",
-            "repetition",
-            "circuit_width",
-            "ideal_probabilities",
-            "measured_variant_probabilities",
-            "variant_num_shots",
-        ):
+        columns = ("circuit_name", "circuit_width")
+        if not inputs_only:
+            columns += (
+                "repetition",
+                "ideal_probabilities",
+                "measured_variant_probabilities",
+                "variant_num_shots",
+            )
+        for name in columns:
             # The pinned file has compact ASCII JSON. Decode exactly the
             # requested rows, without allocating the 236 unrelated records.
             text = column(
@@ -309,6 +326,24 @@ def _forte_columns():
         return data
 
 
+def _forte_state(name, n):
+    # First RY on the objective, followed by its entangling CNOT.
+    circuit = fetch(name + ".qasm").read_text()
+    theta = re.search(
+        rf"ry\(([^)]+)\) q\[{n - 1}\];\ncx q\[{n - 1}\],q\[{n - 2}\];", circuit
+    )[1]
+    angle = {"pi/2": math.pi / 2, "pi": math.pi}.get(theta)
+    if angle is None:
+        angle = float(theta)
+    return [math.cos(angle / 2), 0, 0, math.sin(angle / 2)]
+
+
+def _off_grid():
+    rng = np.random.default_rng(411)
+    for _ in range(128):
+        yield rng.normal(size=16)
+
+
 def _amplitude():
     data = _forte_columns()
     instances = {}
@@ -317,15 +352,7 @@ def _amplitude():
         n = data["circuit_width"][row]
         size = 1 << (n - 2)
         if name not in instances:
-            # First RY on the objective, followed by its entangling CNOT.
-            circuit = fetch(name + ".qasm").read_text()
-            theta = re.search(
-                rf"ry\(([^)]+)\) q\[{n - 1}\];\ncx q\[{n - 1}\],q\[{n - 2}\];", circuit
-            )[1]
-            angle = {"pi/2": math.pi / 2, "pi": math.pi}.get(theta)
-            if angle is None:
-                angle = float(theta)
-            state = [math.cos(angle / 2), 0, 0, math.sin(angle / 2)]
+            state = _forte_state(name, n)
             start = perf_counter()
             estimate = alg.amplitude_estimation(state, [2, 3], n - 2)
             mid = perf_counter()
@@ -368,10 +395,8 @@ def _amplitude():
     if len(instances) != 9 or len(rows) != 22:
         raise ArithmeticError("Incomplete Forte run")
     # Off-grid control. The archive is concentrated near phase-grid points.
-    rng = np.random.default_rng(411)
     off_grid = []
-    for _ in range(128):
-        amplitudes = rng.normal(size=16)
+    for amplitudes in _off_grid():
         probability = float((amplitudes[1::2] ** 2).sum() / (amplitudes**2).sum())
         prediction = alg.amplitude_estimation(amplitudes, list(range(1, 16, 2)), 5)
         off_grid.append(
@@ -431,7 +456,7 @@ def _sudoku(holes):
     clauses = [[-j] for j, domain in enumerate(domains, 1) if len(domain) == 1]
     for a, b in combinations(range(holes), 2):
         if any(missing[a] in u and missing[b] in u for u in units):
-            for value in set(domains[a]) & set(domains[b]):
+            for value in sorted(set(domains[a]) & set(domains[b])):
                 clauses.append(
                     [-(j + 1) if domains[j].index(value) else j + 1 for j in (a, b)]
                 )
@@ -450,6 +475,16 @@ def _sudoku(holes):
     return (holes, clauses, valid), True
 
 
+def _cnfs():
+    rng = np.random.default_rng(2407)
+    for _ in range(64):
+        clauses = [
+            (rng.choice(7, 3, replace=False) + 1) * rng.choice([-1, 1], 3)
+            for _ in range(28)
+        ]
+        yield [c.tolist() for c in clauses]
+
+
 def _walk():
     def search(n, clauses, valid):
         witness = alg.backtracking(n, clauses, 3)["assignment"]
@@ -461,14 +496,8 @@ def _walk():
         return any(_satisfies(x, clauses) and valid(x) for x in range(1 << n))
 
     puzzles = _paired((_sudoku(k) for k in range(1, 10)), search, control)
-    rng = np.random.default_rng(2407)
     positives = found = negative = wrong = 0
-    for _ in range(64):
-        clauses = [
-            (rng.choice(7, 3, replace=False) + 1) * rng.choice([-1, 1], 3)
-            for _ in range(28)
-        ]
-        clauses = [c.tolist() for c in clauses]
+    for clauses in _cnfs():
         sat = any(_satisfies(x, clauses) for x in range(128))
         r = alg.backtracking(7, clauses, 6)
         predicted = r["zero_phase_probability"] >= 0.375
