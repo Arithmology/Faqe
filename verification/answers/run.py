@@ -248,6 +248,20 @@ def prepare(lib, label, name, rows, refs):
     return rows, funcs, output
 
 
+def check_pairs(name, rows, kernel):
+    """Check no rows, one tail, one pair and one pair with a tail."""
+    for size in range(4):
+        # The first unrequested row has no storage. A fourth answer
+        # would overwrite the sentinel even for the longest prefix.
+        inputs = (Input * 4)()
+        answers = np.full(4, 65535, dtype=np.uint16)
+        for i, (x, n, _) in enumerate(rows[:size]):
+            inputs[i] = Input(x.ctypes.data, len(x), n)
+        kernel(inputs, size, 1, answers.ctypes.data)
+        check(name, rows[:size], answers[:size])
+        assert (answers[size:] == 65535).all()
+
+
 def race(lib, label, name, rows, refs, rounds):
     rows, funcs, output = prepare(lib, label, name, rows, refs)
     methods = tuple(funcs)
@@ -293,6 +307,8 @@ def race(lib, label, name, rows, refs, rounds):
             elapsed = measure(m, repeats)
             check(name, rows, output)
             times[m].append(elapsed / (repeats * len(rows)))
+    if name in {"group", "linear"}:
+        check_pairs(name, rows, funcs["candidate"])
     med = {m: median(t) for m, t in times.items()}
     wins = {
         m: sum(a < b for a, b in zip(times["candidate"], times[m], strict=True))
@@ -323,6 +339,28 @@ def race(lib, label, name, rows, refs, rounds):
             for key, values in times.items()
         },
     )
+
+
+def native_features(flags):
+    # Hosts with the same model name can expose different vector widths.
+    definitions = subprocess.check_output(
+        ["c++", *flags, "-dM", "-E", "-x", "c++", "-"], input="", text=True
+    )
+    enabled = {
+        line.split()[1]
+        for line in definitions.splitlines()
+        if line.startswith("#define ")
+    }
+    features = (
+        "__ARM_NEON",
+        "__AVX2__",
+        "__AVX512BW__",
+        "__AVX512F__",
+        "__BMI2__",
+        "__FMA__",
+        "__tune_znver4__",
+    )
+    return [name.strip("_") for name in features if name in enabled]
 
 
 def main():
@@ -390,6 +428,7 @@ def main():
                     ["c++", "--version"], text=True
                 ).splitlines()[0],
                 flags=flags,
+                native_features=native_features(flags[:-1]),
                 rounds=args.rounds,
                 checks=counts,
                 normalization_edges=len(edges),

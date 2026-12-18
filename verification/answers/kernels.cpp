@@ -81,6 +81,38 @@ constexpr auto wide = wide_patterns();
 using Bits128 = U __attribute__((vector_size(16)));
 using Bits256 = U __attribute__((vector_size(32)));
 using Bits512 = U __attribute__((vector_size(64)));
+// Keep the empty-set test in the vector unit on x86.
+template <class Set> bool empty_support(const Set &v) {
+#if defined(__AVX512F__)
+    if constexpr (sizeof(Set) == 64) {
+        auto bits = reinterpret_cast<__m512i>(v);
+        return !_mm512_test_epi64_mask(bits, bits);
+    }
+#endif
+#if defined(__AVX2__) && !defined(__AVX512F__)
+    if constexpr (sizeof(Set) == 64) {
+        __m256i halves[2];
+        std::memcpy(halves, &v, sizeof v);
+        auto bits = _mm256_or_si256(halves[0], halves[1]);
+        return _mm256_testz_si256(bits, bits);
+    }
+#endif
+#if defined(__AVX2__)
+    if constexpr (sizeof(Set) == 32) {
+        auto bits = reinterpret_cast<__m256i>(v);
+        return _mm256_testz_si256(bits, bits);
+    }
+    if constexpr (sizeof(Set) == 16) {
+        auto bits = reinterpret_cast<__m128i>(v);
+        return _mm_testz_si128(bits, bits);
+    }
+#endif
+    U any = 0;
+    for (unsigned j = 0; j < sizeof(Set) / sizeof(U); ++j)
+        any |= v[j];
+    return !any;
+}
+
 template <class Set> uint16_t support(const Byte *p, unsigned count) {
     constexpr unsigned lanes = sizeof(Set) / sizeof(U);
     constexpr auto values = []() {
@@ -102,10 +134,7 @@ template <class Set> uint16_t support(const Byte *p, unsigned count) {
         if (p[2])
             clause |= read(p[2]);
         live &= clause;
-        U any = 0;
-        for (unsigned j = 0; j < lanes; ++j)
-            any |= live[j];
-        if (!any)
+        if (empty_support(live))
             return none;
     }
     for (unsigned j = 0; j < lanes; ++j)
@@ -193,28 +222,35 @@ template <unsigned n, bool gather> uint16_t coordinates(const Byte *p) {
 template <int mode> uint16_t linear(const Input &in) {
     auto p = static_cast<const Byte *>(in.data);
     if constexpr (mode == 0) {
-        // Read a translated low-coordinate basis in one of the high
-        // coordinate lines. Translation adds the same phase to each bit.
-#if defined(__AVX2__) && defined(__BMI2__)
-        // Move the low basis to one aligned neighborhood. Pack its
-        // signs and project only the requested positions.
-#if defined(__AVX512BW__)
-        auto x = _mm512_loadu_si512(p + 512);
+#if defined(__AVX512BW__) && defined(__BMI2__) && !defined(__tune_znver4__)
+        // Shifting a 64-byte load by one fits *both* boundary probes.
+        // Bit (2^j - 1) is the original j-th singleton.
+        auto x = _mm512_loadu_si512(p + 1);
         auto bits = _mm512_test_epi8_mask(x, x);
-        unsigned packed = _pext_u64(bits, 0x100010117ULL);
-        unsigned low = packed >> 1;
+        unsigned low = _pext_u64(bits, 0x800000008000808bULL);
+        return low | (p[128] << 7) | (p[256] << 8) | (p[512] << 9);
+#elif defined(__AVX2__) && defined(__BMI2__) && !defined(__AVX512BW__)
+        // Six singletons fit in 32 bytes. Compose the remaining
+        // four binary digits in pairs to shorten the reduction.
+        auto x = _mm256_loadu_si256(reinterpret_cast<const __m256i_u *>(p + 1));
+        unsigned bits = _mm256_movemask_epi8(_mm256_cmpeq_epi8(x, _mm256_set1_epi8(1)));
+        unsigned low = _pext_u32(bits, 0x8000808bu);
+        unsigned first = p[64] + 2u * p[128];
+        unsigned last = p[256] + 2u * p[512];
+        return low | ((first + 4u * last) << 6);
 #else
-        auto x = _mm256_loadu_si256(reinterpret_cast<const __m256i_u *>(p + 512));
-        unsigned bits = _mm256_movemask_epi8(_mm256_slli_epi64(x, 7));
-        unsigned packed = _pext_u32(bits, 0x10117u);
-        unsigned low = (packed >> 1) | (p[544] << 5);
-#endif
-        unsigned anchor = packed & 1;
+        // Translate the low-coordinate basis and remove its common phase.
+#if defined(__AVX512BW__) && defined(__BMI2__)
+        constexpr U positions = 0x100010117ULL;
+        auto x = _mm512_loadu_si512(p + 512);
+        unsigned packed = _pext_u64(_mm512_test_epi8_mask(x, x), positions);
+        unsigned anchor = packed & 1, low = packed >> 1;
 #else
         unsigned anchor = p[512];
         unsigned low = coordinates<6, true>(p + 512);
 #endif
         return (low | (p[64] << 6) | (p[128] << 7) | (p[256] << 8)) ^ (anchor * 575u);
+#endif
     } else
         return coordinates<10, mode == 2>(p);
 }
@@ -246,14 +282,12 @@ template <int mode> uint16_t group(const Input &in) {
         return 1u << (in.width - 1);
     }
     if constexpr (mode == 0) {
-        // A single word contains all three smallest singleton tests.
-        // On a miss, at most four items remain.
+        // A zero word rules out the first three items. Test the word
+        // before decoding it, so a miss needs no projection.
         uint32_t first;
         std::memcpy(&first, p + 1, sizeof first);
-        unsigned low = (first * 0x01020004u) >> 24;
-        // The three-bit result resolves nine of the fifteen possible positions.
-        if (__builtin_expect(low != 0, 1))
-            return low;
+        if (__builtin_expect(first != 0, 1))
+            return (first * 0x01020004u) >> 24;
         if (in.width == 5)
             return 8u << p[16];
         if (in.width == 7)
@@ -570,33 +604,49 @@ template <int mode> double probability(const Input &in) {
 
 // Repetition is solely for the timing harness. Prevent the compiler
 // from eliminating the writes or hoisting an answer across trials.
-template <auto solve>
+template <auto solve, bool paired = false>
 void run(const Input *rows, unsigned count, unsigned repeat, void *buffer) {
     using Answer = decltype(solve(rows[0]));
     auto answers = static_cast<Answer *>(buffer);
     for (unsigned j = 0; j < repeat; ++j) {
         std::atomic_signal_fence(std::memory_order_seq_cst);
-        for (unsigned i = 0; i < count; ++i)
+        unsigned i = 0;
+        if constexpr (paired) {
+            for (; i + 1 < count; i += 2) {
+                answers[i] = solve(rows[i]);
+                answers[i + 1] = solve(rows[i + 1]);
+            }
+        }
+        for (; i < count; ++i)
             answers[i] = solve(rows[i]);
     }
     std::atomic_signal_fence(std::memory_order_seq_cst);
 }
 } // namespace
 
-#define EXPORT(name, mode)                                                                   \
+#define BATCH(name, mode, paired)                                                            \
     extern "C" void name##mode(const void *data, unsigned n, unsigned repeat,                \
                                void *output) {                                               \
-        run<name<mode>>(static_cast<const Input *>(data), n, repeat, output);                \
+        run<name<mode>, paired>(static_cast<const Input *>(data), n, repeat, output);        \
     }
+#define EXPORT(name, mode) BATCH(name, mode, false)
 #define THREE(name) EXPORT(name, 0) EXPORT(name, 1) EXPORT(name, 2)
 THREE(witness)
 EXPORT(witness, 3)
-THREE(linear)
+#if defined(__AVX2__) && !defined(__AVX512BW__)
+BATCH(linear, 0, true)
+#else
+EXPORT(linear, 0)
+#endif
+EXPORT(linear, 1)
+EXPORT(linear, 2)
 THREE(nonlinear)
 THREE(period)
 EXPORT(period, 3)
 THREE(probability)
-THREE(group)
+BATCH(group, 0, true)
+EXPORT(group, 1)
+EXPORT(group, 2)
 EXPORT(group, 3)
 EXPORT(multiple, 0)
 EXPORT(multiple, 1)
