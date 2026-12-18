@@ -16,9 +16,7 @@ from time import perf_counter_ns
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from performance import capture
-
+from faqe import discovery_benchmarks as fixtures
 from faqe.discovery_benchmarks import _anf, _collision, _satisfies, _sudoku
 
 
@@ -92,52 +90,55 @@ def pools(tables):
 
 
 def workloads():
-    # Capture each official generator once. The seed of a simulation
-    # does not change a deterministic answer on the same input.
-    cases = capture("backtracking")
+    # Consume the same generators as the simulation, without running any solvers.
+    grids = ((n, _sudoku(n)[0][1], 3) for n in range(1, 10))
     yield (
         "sudoku",
         "witness",
-        list(puzzles(cases[:9])),
+        list(puzzles(grids)),
         ("word_sat", "scalar_sat", "wide_sat"),
     )
     yield (
         "cnf",
         "witness",
-        list(puzzles(cases[9:])),
+        list(puzzles((7, cs, 6) for cs in fixtures._cnfs())),
         ("word_sat", "scalar_sat", "wide_sat"),
     )
-    cases = capture("polynomial_learning")
-    yield "linear", "linear", list(polynomials(cases[:1024])), ("singletons", "gather")
+    yield (
+        "linear",
+        "linear",
+        list(polynomials(args for args, _ in fixtures._linear())),
+        ("singletons", "gather"),
+    )
     yield (
         "nonlinear",
         "nonlinear",
-        list(polynomials(cases[1024:])),
+        list(polynomials(args for args, _ in fixtures._nonlinear())),
         ("packed_anf", "byte_anf"),
     )
-    cases = capture("simon")
-    assert all(cases[i][0] == cases[i + 1][0] for i in range(0, 22, 2))
-    yield "aria", "period", list(periods(cases[:22:2])), ("find", "split", "direct_map")
+    refs = ("find", "split", "direct_map")
+    aria = ((fixtures._aria_table(n), 0, 0) for n in range(2, 13))
+    yield "aria", "period", list(periods(aria)), refs
     yield (
         "relabeled",
         "period",
-        list(periods(cases[22:])),
-        ("find", "split", "direct_map"),
+        list(periods(args for args, _ in fixtures._varied())),
+        refs,
     )
-    cases = capture("amplitude_estimation")
-    yield "forte", "probability", list(states(cases[:9])), ("direct", "fma")
-    yield "off_grid", "probability", list(states(cases[9:])), ("direct", "fma")
-    cases = capture("group_testing")
+    data = fixtures._forte_columns(inputs_only=True)
+    circuits = dict.fromkeys(
+        zip(data["circuit_name"].values(), data["circuit_width"].values(), strict=True)
+    )
+    forte = ((fixtures._forte_state(name, n), [2, 3], n - 2) for name, n in circuits)
+    off_grid = ((x, list(range(1, 16, 2)), 5) for x in fixtures._off_grid())
+    yield "forte", "probability", list(states(forte)), ("direct", "fma")
+    yield "off_grid", "probability", list(states(off_grid)), ("direct", "fma")
     ref = ("singletons", "coded_pools", "early_singletons")
-    yield "single", "group", list(pools(t[0] for t in cases[:3])), ref
-    all_items = (
-        [int(bool(x & (1 << i))) for x in range(1 << n)]
-        for n in (3, 5, 7)
-        for i in range(n)
-    )
+    yield "single", "group", list(pools(fixtures._pool(n, 1) for n in (3, 5, 7))), ref
+    all_items = (fixtures._pool(n, 1 << i) for n in (3, 5, 7) for i in range(n))
     yield "all_positions", "group", list(pools(all_items)), ref
-    unique = dict.fromkeys(bytes(t[0]) for t in cases[3:])
-    yield "multiple", "group", list(pools(list(t) for t in unique)), ("singletons",)
+    unique = (fixtures._pool(8, m) for m in range(256) if m.bit_count() >= 2)
+    yield "multiple", "group", list(pools(unique)), ("singletons",)
 
 
 def stress():
