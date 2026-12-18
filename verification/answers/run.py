@@ -139,7 +139,7 @@ def workloads():
     all_items = (fixtures._pool(n, 1 << i) for n in (3, 5, 7) for i in range(n))
     yield "all_positions", "group", list(pools(all_items)), ref
     unique = (fixtures._pool(8, m) for m in range(256) if m.bit_count() >= 2)
-    yield "multiple", "group", list(pools(unique)), ("singletons",)
+    yield "multiple", "multiple", list(pools(unique)), ("singletons",)
 
 
 def stress():
@@ -176,7 +176,7 @@ def stress():
 
     yield "period", list(periods(labeled())), ("find", "split", "direct_map")
     yield (
-        "group",
+        "multiple",
         list(pools([int(bool(x & m)) for x in range(256)] for m in range(256))),
         ("singletons",),
     )
@@ -224,6 +224,8 @@ def prepare(lib, label, name, rows, refs):
                 unique[key] = (x, n, target)
         rows = list(unique.values())
     assert rows and len(rows) <= 1024
+    if name in {"group", "multiple"}:
+        assert all((n == 8) == (name == "multiple") for _, n, _ in rows)
     methods = ("candidate", *refs)
     funcs = {}
     output = (
@@ -246,6 +248,7 @@ def race(lib, label, name, rows, refs, rounds):
     methods = tuple(funcs)
     rng = random.Random(74193)
     times = {m: [] for m in methods}
+    errors = {}
     for r in range(rounds + 1):
         rng.shuffle(rows)
         inp = (Input * len(rows))(
@@ -263,6 +266,11 @@ def race(lib, label, name, rows, refs, rounds):
                 output.view(np.uint8).fill(0xA5)
                 measure(m, 1)
                 check(name, rows, output)
+                if name == "probability":
+                    errors[m] = max(
+                        abs(float(value) - row[2])
+                        for value, row in zip(output, rows, strict=True)
+                    )
                 if rounds > 1:
                     while measure(m, repeats) < 1_000_000:
                         repeats *= 2
@@ -291,6 +299,7 @@ def race(lib, label, name, rows, refs, rounds):
         dataset=label,
         cases=len(rows),
         median_ns=med,
+        max_abs_error=errors,
         wins=wins,
         fastest_reference=fastest,
         ratio=med[fastest] / med["candidate"],
@@ -348,9 +357,9 @@ def main():
         counts = {}
         for name, rows, refs in stress():
             race(lib, "stress", name, rows, refs, 1)
-            counts[name] = len(rows)
+            counts["group" if name == "multiple" else name] = len(rows)
         edges = list(states(normalization_edges()))
-        race(lib, "stress", "probability", edges, ("direct", "fma"), 1)
+        edge_report = race(lib, "stress", "probability", edges, ("direct", "fma"), 1)
     wins = {
         name: all(results[j]["win"] for j in group)
         for name, group in {
@@ -372,6 +381,7 @@ def main():
                 rounds=args.rounds,
                 checks=counts,
                 normalization_edges=len(edges),
+                edge_max_abs_error=edge_report["max_abs_error"],
                 task_wins=wins,
                 results=results,
             ),

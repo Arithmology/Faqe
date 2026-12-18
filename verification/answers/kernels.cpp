@@ -117,7 +117,7 @@ template <int mode> uint16_t witness(const Input &in) {
     const unsigned size = 1u << in.width;
     if constexpr (mode == 0) {
         if (size <= 64) {
-            U live = ~U(0);
+            U live = ~U(0) >> (64 - size);
             for (unsigned i = 0; i < in.count; ++i, p += 3) {
                 U clause = small[p[0]] | small[p[1]];
                 if (p[2])
@@ -229,6 +229,12 @@ template <int mode, unsigned n> uint16_t positive(const Byte *p) {
         return coordinates<n, mode == 0>(p);
 }
 
+// These are different promises. The runner already chose the applicable
+// control set for the whole batch. No per-row promise test is necessary.
+template <int mode> uint16_t multiple(const Input &in) {
+    return coordinates<8, mode == 0>(static_cast<const Byte *>(in.data));
+}
+
 template <int mode> uint16_t group(const Input &in) {
     auto p = static_cast<const Byte *>(in.data);
     if constexpr (mode == 3) {
@@ -238,8 +244,6 @@ template <int mode> uint16_t group(const Input &in) {
         return 1u << (in.width - 1);
     }
     if constexpr (mode == 0) {
-        if (in.width == 8)
-            return coordinates<8, true>(p);
         // A single word contains all three smallest singleton tests.
         // On a miss, at most four items remain.
         uint32_t first;
@@ -256,10 +260,8 @@ template <int mode> uint16_t group(const Input &in) {
         return positive<mode, 3>(p);
     case 5:
         return positive<mode, 5>(p);
-    case 7:
-        return positive<mode, 7>(p);
     default:
-        return coordinates<8, mode == 0>(p);
+        return positive<mode, 7>(p);
     }
 }
 
@@ -425,13 +427,11 @@ template <int mode> uint16_t period(const Input &in) {
         Byte code[4096];
         clear_tags(code, size);
         unsigned step = 1u << (in.width / 2);
-        unsigned origin = p[0];
-        code[origin] = 1;
-        for (unsigned i = 1; i < step; ++i) {
-            unsigned label = p[i];
-            if (label == origin)
-                return i;
-            code[label] = i + 1;
+        for (unsigned i = 0; i < step; ++i) {
+            Byte &c = code[p[i]];
+            if (c)
+                return i ^ (c - 1);
+            c = i + 1;
         }
         for (unsigned j = step; j < size; j += step) {
             unsigned c = code[p[j]];
@@ -496,6 +496,19 @@ template <int mode> double probability(const Input &in) {
     }
     double a = 0, b = 0;
     if constexpr (mode == 0) {
+#if defined(__AVX2__) && defined(__FMA__)
+        // Interleave even/odd reductions. Preserve the same pairing and
+        // rounding as the scalar calculation, including the final add.
+        auto pairs = [x](unsigned j) {
+            auto lo = _mm256_loadu_pd(x + j);
+            auto hi = _mm256_loadu_pd(x + j + 8);
+            auto sum = _mm256_fmadd_pd(lo, lo, _mm256_mul_pd(hi, hi));
+            return _mm_add_pd(_mm256_castpd256_pd128(sum), _mm256_extractf128_pd(sum, 1));
+        };
+        auto weights = _mm_add_pd(pairs(0), pairs(4));
+        b = _mm_cvtsd_f64(weights);
+        a = _mm_cvtsd_f64(_mm_unpackhi_pd(weights, weights));
+#else
         double even[4]{}, odd[4]{};
         for (unsigned j = 0; j < 4; ++j) {
             unsigned k = 2 * j;
@@ -504,6 +517,7 @@ template <int mode> double probability(const Input &in) {
         }
         a = (odd[0] + odd[1]) + (odd[2] + odd[3]);
         b = (even[0] + even[1]) + (even[2] + even[3]);
+#endif
     } else {
         for (unsigned i = 0; i < 16; i += 2) {
             if constexpr (mode == 1) {
@@ -543,4 +557,10 @@ THREE(witness)
 EXPORT(witness, 3)
 THREE(linear)
 THREE(nonlinear)
-THREE(period) EXPORT(period, 3) THREE(probability) THREE(group) EXPORT(group, 3)
+THREE(period)
+EXPORT(period, 3)
+THREE(probability)
+THREE(group)
+EXPORT(group, 3)
+EXPORT(multiple, 0)
+EXPORT(multiple, 1)
