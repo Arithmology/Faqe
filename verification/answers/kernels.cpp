@@ -1,0 +1,482 @@
+// Experimental answer-only kernels. The runner validates the shapes and promises.
+// One ABI and one compiler for all methods. No allocation, RNG or result cache.
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <cmath>
+#include <cstdint>
+#include <cstring>
+
+namespace {
+using U = uint64_t;
+using Byte = uint8_t;
+using Coefficients = std::array<U, 4>;
+struct Input {
+    const void *data;
+    unsigned count, width;
+};
+
+U load(const void *ptr) {
+    U x;
+    std::memcpy(&x, ptr, sizeof x);
+    return x;
+}
+
+// Each signed literal is a fixed truth pattern on 64 low assignments,
+// and a mask of the high tiles on which it is unconditionally true.
+struct Literal {
+    U low;
+    unsigned tiles;
+};
+constexpr auto patterns() {
+    std::array<Literal, 19> out{};
+    for (unsigned j = 0; j < 9; ++j) {
+        if (j < 6) {
+            U bits = 0;
+            for (unsigned i = 0; i < 64; ++i)
+                bits |= U((i >> j) & 1) << i;
+            out[1 + j] = {bits, 0};
+            out[10 + j] = {~bits, 0};
+        } else {
+            unsigned high = 0;
+            for (unsigned i = 0; i < 8; ++i)
+                high |= ((i >> (j - 6)) & 1) << i;
+            out[1 + j] = {0, high};
+            out[10 + j] = {0, high ^ 255};
+        }
+    }
+    return out;
+}
+constexpr auto literal = patterns();
+constexpr uint16_t none = 65535;
+constexpr auto small_patterns() {
+    std::array<std::array<U, 2>, 19> masks{};
+    for (unsigned i = 0; i < masks.size(); ++i)
+        for (unsigned j = 0; j < 2; ++j)
+            masks[i][j] = (literal[i].tiles & (1u << j)) ? ~U(0) : literal[i].low;
+    return masks;
+}
+constexpr auto small = small_patterns();
+
+// A wide direct control stores each literal's full truth table. Each
+// 128-bit block is resolved from the original clauses on demand.
+using Wide = unsigned __int128;
+constexpr auto wide_patterns() {
+    std::array<std::array<Wide, 19>, 4> masks{};
+    for (unsigned j = 0; j < 8; ++j)
+        for (unsigned i = 0; i < 19; ++i) {
+            U bits = (literal[i].tiles & (1u << j)) ? ~U(0) : literal[i].low;
+            masks[j / 2][i] |= Wide(bits) << (64 * (j % 2));
+        }
+    return masks;
+}
+constexpr auto wide = wide_patterns();
+
+constexpr auto bands() {
+    struct Factor {
+        std::array<Wide, 19> low{};
+        std::array<unsigned, 19> exempt{};
+    };
+    Factor f{};
+    for (unsigned j = 0; j < 19; ++j) {
+        if ((j > 7 && j <= 9) || j > 16)
+            f.exempt[j] = literal[j].tiles;
+        else
+            f.low[j] = wide[0][j];
+    }
+    return f;
+}
+constexpr auto band = bands();
+
+template <int mode> uint16_t witness(const Input &in) {
+    auto p = static_cast<const Byte *>(in.data);
+    const unsigned size = 1u << in.width;
+    if constexpr (mode == 0) {
+        if (size <= 64) {
+            U live = ~U(0);
+            for (unsigned i = 0; i < in.count && live; ++i, p += 3)
+                live &= small[p[0]][0] | small[p[1]][0] | small[p[2]][0];
+            return live ? __builtin_ctzll(live) : none;
+        }
+        if (size == 128) {
+            U first = ~U(0), second = ~U(0);
+            for (unsigned i = 0; i < in.count; ++i, p += 3) {
+                const auto &a = small[p[0]];
+                const auto &b = small[p[1]];
+                const auto &c = small[p[2]];
+                first &= a[0] | b[0] | c[0];
+                second &= a[1] | b[1] | c[1];
+                if (!(first | second))
+                    return none;
+            }
+            if (first)
+                return __builtin_ctzll(first);
+            return 64 + __builtin_ctzll(second);
+        }
+        // A clause over the low seven variables has exactly the same
+        // support in every high tile. Intersect these shared factors once.
+        Wide shared = ~Wide(0), residual[32];
+        unsigned exempt[32], count = 0;
+        for (unsigned i = 0; i < in.count; ++i, p += 3) {
+            auto a = p[0], b = p[1], c = p[2];
+            unsigned tiles = band.exempt[a] | band.exempt[b] | band.exempt[c];
+            Wide low = band.low[a] | band.low[b] | band.low[c];
+            if (!tiles) {
+                shared &= low;
+                if (!shared)
+                    return none;
+            } else {
+                residual[count] = low;
+                exempt[count++] = tiles;
+            }
+        }
+        for (unsigned t = 0; t * 128 < size; ++t) {
+            Wide live = shared;
+            for (unsigned i = 0; i < count && live; ++i)
+                if (!(exempt[i] & (1u << (2 * t))))
+                    live &= residual[i];
+            if (U(live))
+                return __builtin_ctzll(U(live)) + 128 * t;
+            if (live)
+                return __builtin_ctzll(U(live >> 64)) + 128 * t + 64;
+        }
+    } else if constexpr (mode == 1) {
+        // Direct bit-parallel truth table evaluation, one demanded word at a time.
+        for (unsigned t = 0; 64 * t < size; ++t) {
+            U live = ~U(0);
+            for (unsigned j = 0; j < 3 * in.count && live; j += 3) {
+                auto a = literal[p[j]], b = literal[p[j + 1]], c = literal[p[j + 2]];
+                if (!((a.tiles | b.tiles | c.tiles) & (1u << t)))
+                    live &= a.low | b.low | c.low;
+            }
+            if (live)
+                return 64 * t + __builtin_ctzll(live);
+        }
+    } else if constexpr (mode == 3) {
+        for (unsigned t = 0; t * 128 < size; ++t) {
+            Wide live = ~Wide(0);
+            const auto &masks = wide[t];
+            for (unsigned i = 0; i < 3 * in.count && live; i += 3)
+                live &= masks[p[i]] | masks[p[i + 1]] | masks[p[i + 2]];
+            if (U(live))
+                return 128 * t + __builtin_ctzll(U(live));
+            if (live)
+                return 128 * t + 64 + __builtin_ctzll(U(live >> 64));
+        }
+    } else {
+        // Direct short-circuit evaluation of one assignment.
+        for (unsigned x = 0; x < size; ++x) {
+            unsigned j = 0;
+            for (; j < 3 * in.count; j += 3) {
+                auto sat = [x](unsigned i) {
+                    return i && (i <= 9 ? ((x >> (i - 1)) & 1) : !((x >> (i - 10)) & 1));
+                };
+                if (!(sat(p[j]) || sat(p[j + 1]) || sat(p[j + 2])))
+                    break;
+            }
+            if (j == 3 * in.count)
+                return x;
+        }
+    }
+    return none;
+}
+
+// Linear coefficients and pooled OR positives have the same coordinate
+// projection. Bytes 1,2,4,8 are routed to bits 0..3 by one multiply.
+template <unsigned n, bool gather> uint16_t coordinates(const Byte *p) {
+    if constexpr (n == 4 && gather) {
+        constexpr U bits = (U(1) << 56) | (U(1) << 24) | (U(1) << 8) | 1;
+        constexpr U route = (U(1) << 56) | (U(1) << 49) | (U(1) << 34) | 8;
+        return (((load(p + 1) & bits) * route) >> 56) & 15;
+    } else if constexpr (n == 1)
+        return p[1];
+    else
+        return coordinates<n - 1, gather>(p) | (p[1u << (n - 1)] << (n - 1));
+}
+
+template <int mode> uint16_t linear(const Input &in) {
+    auto p = static_cast<const Byte *>(in.data);
+    if constexpr (mode == 0) {
+        // Read a translated low-coordinate basis in one of the high
+        // coordinate lines. Translation adds the same phase to each bit.
+        unsigned anchor = p[512];
+        unsigned low = coordinates<6, true>(p + 512) ^ (anchor * 63);
+        return low | (p[64] << 6) | (p[128] << 7) | (p[256] << 8) | (anchor << 9);
+    } else
+        return coordinates<10, mode == 2>(p);
+}
+
+template <int mode, unsigned n> uint16_t positive(const Byte *p) {
+    if constexpr (mode == 2) {
+        // Exactly one item. The three pools are the binary digits of its index.
+        constexpr unsigned all = (1u << n) - 1;
+        unsigned i = p[all & 0xaa] | (p[all & 0xcc] << 1);
+        if constexpr (n > 4)
+            i |= p[all & 0xf0] << 2;
+        return 1u << i;
+    } else
+        return coordinates<n, mode == 0>(p);
+}
+
+template <int mode> uint16_t group(const Input &in) {
+    auto p = static_cast<const Byte *>(in.data);
+    if constexpr (mode == 3) {
+        for (unsigned i = 0; i < in.width - 1; ++i)
+            if (p[1u << i])
+                return 1u << i;
+        return 1u << (in.width - 1);
+    }
+    if constexpr (mode == 0) {
+        if (in.width == 8)
+            return coordinates<8, true>(p);
+        // A singleton fixes the first coordinate. If negative, encode
+        // the zero-based index among the remaining items in binary pools.
+        if (p[1])
+            return 1;
+        if (in.width == 3)
+            return 4 - 2 * p[2];
+        if (in.width == 5)
+            return 2u << (p[20] | (p[24] << 1));
+        return 2u << (p[84] | (p[24] << 1) | (p[96] << 2));
+    }
+    switch (in.width) {
+    case 3:
+        return positive<mode, 3>(p);
+    case 5:
+        return positive<mode, 5>(p);
+    case 7:
+        return positive<mode, 7>(p);
+    default:
+        return coordinates<8, mode == 0>(p);
+    }
+}
+
+U pack8(const Byte *p) { return (load(p) * 0x0102040810204080ULL) >> 56; }
+
+U mobius64(U x) {
+    x ^= (x & 0x5555555555555555ULL) << 1;
+    x ^= (x & 0x3333333333333333ULL) << 2;
+    x ^= (x & 0x0f0f0f0f0f0f0f0fULL) << 4;
+    x ^= (x & 0x00ff00ff00ff00ffULL) << 8;
+    x ^= (x & 0x0000ffff0000ffffULL) << 16;
+    return x ^ (x << 32);
+}
+
+// A degree-d result only needs points in the downward closure of
+// the requested masks. Compile the upper-coordinate restrictions.
+template <int degree, int row> U subcube(const Byte *p) {
+    if constexpr (__builtin_popcount(row) > degree)
+        return 0;
+    else
+        return pack8(p + 8 * row) << (8 * (row % 8));
+}
+
+template <int degree, int word> U low_combine(const Byte *p) {
+    constexpr int base = word * 8;
+    U x = subcube<degree, base>(p) | subcube<degree, base + 1>(p) |
+          subcube<degree, base + 2>(p) | subcube<degree, base + 3>(p) |
+          subcube<degree, base + 4>(p) | subcube<degree, base + 5>(p) |
+          subcube<degree, base + 6>(p) | subcube<degree, base + 7>(p);
+    return mobius64(x);
+}
+
+template <int d> Coefficients restricted(const Byte *p) {
+    constexpr auto keep = []() {
+        Coefficients masks{};
+        for (unsigned i = 0; i < 256; ++i)
+            if (__builtin_popcount(i) <= d)
+                masks[i / 64] |= U(1) << (i % 64);
+        return masks;
+    }();
+    Coefficients out{low_combine<d, 0>(p), low_combine<d, 1>(p), low_combine<d, 2>(p),
+                     low_combine<d, 3>(p)};
+    out[1] ^= out[0];
+    out[3] ^= out[2];
+    out[2] ^= out[0];
+    out[3] ^= out[1];
+    for (unsigned i = 0; i < 4; ++i)
+        out[i] &= keep[i];
+    return out;
+}
+
+template <int mode> Coefficients nonlinear(const Input &in) {
+    auto p = static_cast<const Byte *>(in.data);
+    Coefficients out{};
+    if constexpr (mode == 2) {
+        Byte work[256];
+        std::memcpy(work, p, sizeof work);
+        for (unsigned w = 1; w < 256; w *= 2)
+            for (unsigned i = 0; i < 256; i += 2 * w)
+                for (unsigned j = 0; j < w; ++j)
+                    work[i + j + w] ^= work[i + j];
+        for (unsigned i = 0; i < 256; i += 8)
+            out[i / 64] |= pack8(work + i) << (i % 64);
+        return out;
+    }
+    if constexpr (mode == 0) {
+        if (in.width == 2)
+            return restricted<2>(p);
+        if (in.width == 3)
+            return restricted<3>(p);
+        return restricted<4>(p);
+    }
+    for (unsigned i = 0; i < 4; ++i) {
+        U x = 0;
+        for (unsigned j = 0; j < 64; j += 8)
+            x |= pack8(p + 64 * i + j) << j;
+        out[i] = mobius64(x);
+    }
+    out[1] ^= out[0];
+    out[3] ^= out[2];
+    out[2] ^= out[0];
+    out[3] ^= out[1];
+    return out;
+}
+
+template <class T> void clear_tags(T *data, unsigned size) {
+    // Let both dense maps use fixed-length stores at small widths.
+    switch (size) {
+    case 4:
+        std::fill_n(data, 4, T(0));
+        break;
+    case 8:
+        std::fill_n(data, 8, T(0));
+        break;
+    case 16:
+        std::fill_n(data, 16, T(0));
+        break;
+    case 32:
+        std::fill_n(data, 32, T(0));
+        break;
+    case 64:
+        std::fill_n(data, 64, T(0));
+        break;
+    case 128:
+        std::fill_n(data, 128, T(0));
+        break;
+    case 256:
+        std::fill_n(data, 256, T(0));
+        break;
+    default:
+        std::fill_n(data, size, T(0));
+    }
+}
+
+template <int mode> uint16_t period(const Input &in) {
+    auto p = static_cast<const uint32_t *>(in.data);
+    unsigned size = in.count;
+    if constexpr (mode == 0) {
+        // Encode which complementary subspace supplied a label in
+        // the upper bit. Each ordinal fits in six bits, even at width 12.
+        Byte code[4096];
+        clear_tags(code, size);
+        unsigned k = in.width / 2;
+        for (unsigned i = 0; i < (1u << k); ++i) {
+            Byte &c = code[p[i]];
+            if (c)
+                return i ^ (c - 1);
+            c = i + 1;
+        }
+        for (unsigned j = 1; j < (size >> k); ++j) {
+            Byte &c = code[p[j << k]];
+            if (c)
+                return (j << k) ^ (c >= 128 ? (unsigned(c - 128) << k) : c - 1);
+            c = 128 + j;
+        }
+    } else if constexpr (mode == 3) {
+        uint16_t pos[4096];
+        clear_tags(pos, size);
+        unsigned step = 1u << (in.width / 2);
+        for (unsigned i = 0; i < step; ++i) {
+            uint16_t &first = pos[p[i]];
+            if (first)
+                return i ^ (first - 1);
+            first = i + 1;
+        }
+        for (unsigned i = step; i < size; i += step) {
+            uint16_t &first = pos[p[i]];
+            if (first)
+                return i ^ (first - 1);
+            first = i + 1;
+        }
+    } else if constexpr (mode == 1) {
+        auto q = std::find(p + 1, p + size, p[0]);
+        return q == p + size ? 0 : q - p;
+    } else {
+        // Nayak's complementary subspaces. At most 127 distinct probes.
+        uint16_t pos[256]{};
+        unsigned step = 1u << (in.width / 2);
+        for (unsigned i = 0; i < size; i += (i < step) ? 1 : step) {
+            unsigned h = (p[i] * 2654435761u) >> 24;
+            while (pos[h]) {
+                unsigned j = pos[h] - 1;
+                if (p[j] == p[i])
+                    return i ^ j;
+                h = (h + 1) & 255;
+            }
+            pos[h] = i + 1;
+        }
+    }
+    return 0;
+}
+
+template <int mode> double probability(const Input &in) {
+    auto x = static_cast<const double *>(in.data);
+    if (in.count == 4) {
+        // The entire AE family has support in states 0 and 3.
+        const double a = x[3] * x[3];
+        if constexpr (mode == 0)
+            return a / std::fma(x[0], x[0], a);
+        else if constexpr (mode == 1)
+            return a / (x[0] * x[0] + a);
+        else
+            return a / std::fma(x[0], x[0], a);
+    }
+    double a = 0, b = 0;
+    if constexpr (mode == 0) {
+        double even[4]{}, odd[4]{};
+        for (unsigned j = 0; j < 4; ++j) {
+            unsigned k = 2 * j;
+            even[j] = std::fma(x[k], x[k], x[k + 8] * x[k + 8]);
+            odd[j] = std::fma(x[k + 1], x[k + 1], x[k + 9] * x[k + 9]);
+        }
+        a = (odd[0] + odd[1]) + (odd[2] + odd[3]);
+        b = (even[0] + even[1]) + (even[2] + even[3]);
+    } else {
+        for (unsigned i = 0; i < 16; i += 2) {
+            if constexpr (mode == 1) {
+                a += x[i + 1] * x[i + 1];
+                b += x[i] * x[i];
+            } else {
+                a = std::fma(x[i + 1], x[i + 1], a);
+                b = std::fma(x[i], x[i], b);
+            }
+        }
+    }
+    return a / (a + b);
+}
+
+// Repetition is solely for the timing harness. Prevent the compiler
+// from eliminating the writes or hoisting an answer across trials.
+template <auto solve>
+void run(const Input *rows, unsigned count, unsigned repeat, void *buffer) {
+    using Answer = decltype(solve(rows[0]));
+    auto answers = static_cast<Answer *>(buffer);
+    for (unsigned j = 0; j < repeat; ++j) {
+        std::atomic_signal_fence(std::memory_order_seq_cst);
+        for (unsigned i = 0; i < count; ++i)
+            answers[i] = solve(rows[i]);
+    }
+    std::atomic_signal_fence(std::memory_order_seq_cst);
+}
+} // namespace
+
+#define EXPORT(name, mode)                                                                   \
+    extern "C" void name##mode(const Input *rows, unsigned n, unsigned repeat,               \
+                               void *output) {                                               \
+        run<name<mode>>(rows, n, repeat, output);                                            \
+    }
+#define THREE(name) EXPORT(name, 0) EXPORT(name, 1) EXPORT(name, 2)
+THREE(witness)
+EXPORT(witness, 3) THREE(linear) THREE(nonlinear) THREE(period) EXPORT(period, 3)
+    THREE(probability) THREE(group) EXPORT(group, 3)

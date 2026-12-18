@@ -86,3 +86,5 @@ The test suite uses a C++17 compiler for the standalone batch routing test. Milf
 ## Adding an algorithm
 
 Use the [algorithm template](docs/ADDING_ALGORITHMS.md) for every new solver. It covers the API, independent controls, evidence, optimization, memory limits and release checks. The [five discovery solvers](docs/DISCOVERY.md#optimization-audit) are a worked example.
+
+For the separate [experiment comparing exact application answers](verification/answers/README.md), run `python verification/answers/run.py` from the checkout with a C++17 compiler. The experimental kernels are outside the installed simulator.
