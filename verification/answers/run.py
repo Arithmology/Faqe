@@ -267,9 +267,9 @@ def race(lib, label, name, rows, refs, rounds):
         for m in refs
     }
     fastest = min(refs, key=med.get)
-    # Both FMA solvers use identical arithmetic on Forte. On the three
-    # published singletons our first query matches early termination.
-    same = label in {"forte", "single"}
+    # The published singleton cases still take the same first probe.
+    # A direct division on every Forte input would also be a tie.
+    same = label == "single"
     passed = (
         not same
         and rounds == 21

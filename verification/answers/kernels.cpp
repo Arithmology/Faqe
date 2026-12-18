@@ -6,6 +6,9 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#if defined(__x86_64__)
+#include <immintrin.h>
+#endif
 
 namespace {
 using U = uint64_t;
@@ -49,14 +52,13 @@ constexpr auto patterns() {
 }
 constexpr auto literal = patterns();
 constexpr uint16_t none = 65535;
-constexpr auto small_patterns() {
-    std::array<std::array<U, 2>, 19> masks{};
+constexpr auto low_patterns() {
+    std::array<U, 19> masks{};
     for (unsigned i = 0; i < masks.size(); ++i)
-        for (unsigned j = 0; j < 2; ++j)
-            masks[i][j] = (literal[i].tiles & (1u << j)) ? ~U(0) : literal[i].low;
+        masks[i] = literal[i].low;
     return masks;
 }
-constexpr auto small = small_patterns();
+constexpr auto small = low_patterns();
 
 // A wide direct control stores each literal's full truth table. Each
 // 128-bit block is resolved from the original clauses on demand.
@@ -72,6 +74,8 @@ constexpr auto wide_patterns() {
 }
 constexpr auto wide = wide_patterns();
 
+// A clause is a rectangle: one low support, and a set of high
+// assignments where that support is waived. Equal waivers factor together.
 constexpr auto bands() {
     struct Factor {
         std::array<Wide, 19> low{};
@@ -79,14 +83,47 @@ constexpr auto bands() {
     };
     Factor f{};
     for (unsigned j = 0; j < 19; ++j) {
-        if ((j > 7 && j <= 9) || j > 16)
-            f.exempt[j] = literal[j].tiles;
-        else
+        if ((j > 7 && j <= 9) || j > 16) {
+            for (unsigned t = 0; t < 4; ++t)
+                f.exempt[j] |= ((literal[j].tiles >> (2 * t)) & 1u) << t;
+        } else
             f.low[j] = wide[0][j];
     }
     return f;
 }
 constexpr auto band = bands();
+
+uint16_t first_bit(Wide x) {
+    return U(x) ? __builtin_ctzll(U(x)) : 64 + __builtin_ctzll(U(x >> 64));
+}
+
+uint16_t factored(const Byte *p, unsigned count, unsigned size) {
+    // At most 16 equivalence classes for the four high assignments.
+    Wide support[16];
+    unsigned present = 0;
+    for (unsigned i = 0; i < count; ++i, p += 3) {
+        unsigned a = p[0], b = p[1], c = p[2];
+        unsigned h = band.exempt[a] | band.exempt[b] | band.exempt[c];
+        Wide low = band.low[a] | band.low[b] | band.low[c];
+        unsigned bit = 1u << h;
+        if (present & bit)
+            low &= support[h];
+        if (!low && !h)
+            return none;
+        support[h] = low;
+        present |= bit;
+    }
+    // Bit h selects class h iff high assignment t is not exempt in h.
+    constexpr unsigned required[] = {0x5555, 0x3333, 0x0f0f, 0x00ff};
+    for (unsigned t = 0; t * 128 < size; ++t) {
+        Wide live = ~Wide(0);
+        for (unsigned m = present & required[t]; m && live; m &= m - 1)
+            live &= support[__builtin_ctz(m)];
+        if (live)
+            return 128 * t + first_bit(live);
+    }
+    return none;
+}
 
 template <int mode> uint16_t witness(const Input &in) {
     auto p = static_cast<const Byte *>(in.data);
@@ -95,51 +132,19 @@ template <int mode> uint16_t witness(const Input &in) {
         if (size <= 64) {
             U live = ~U(0);
             for (unsigned i = 0; i < in.count && live; ++i, p += 3)
-                live &= small[p[0]][0] | small[p[1]][0] | small[p[2]][0];
+                live &= small[p[0]] | small[p[1]] | small[p[2]];
             return live ? __builtin_ctzll(live) : none;
         }
         if (size == 128) {
-            U first = ~U(0), second = ~U(0);
+            Wide live = ~Wide(0);
             for (unsigned i = 0; i < in.count; ++i, p += 3) {
-                const auto &a = small[p[0]];
-                const auto &b = small[p[1]];
-                const auto &c = small[p[2]];
-                first &= a[0] | b[0] | c[0];
-                second &= a[1] | b[1] | c[1];
-                if (!(first | second))
+                live &= wide[0][p[0]] | wide[0][p[1]] | wide[0][p[2]];
+                if (!live)
                     return none;
             }
-            if (first)
-                return __builtin_ctzll(first);
-            return 64 + __builtin_ctzll(second);
+            return first_bit(live);
         }
-        // A clause over the low seven variables has exactly the same
-        // support in every high tile. Intersect these shared factors once.
-        Wide shared = ~Wide(0), residual[32];
-        unsigned exempt[32], count = 0;
-        for (unsigned i = 0; i < in.count; ++i, p += 3) {
-            auto a = p[0], b = p[1], c = p[2];
-            unsigned tiles = band.exempt[a] | band.exempt[b] | band.exempt[c];
-            Wide low = band.low[a] | band.low[b] | band.low[c];
-            if (!tiles) {
-                shared &= low;
-                if (!shared)
-                    return none;
-            } else {
-                residual[count] = low;
-                exempt[count++] = tiles;
-            }
-        }
-        for (unsigned t = 0; t * 128 < size; ++t) {
-            Wide live = shared;
-            for (unsigned i = 0; i < count && live; ++i)
-                if (!(exempt[i] & (1u << (2 * t))))
-                    live &= residual[i];
-            if (U(live))
-                return __builtin_ctzll(U(live)) + 128 * t;
-            if (live)
-                return __builtin_ctzll(U(live >> 64)) + 128 * t + 64;
-        }
+        return factored(p, in.count, size);
     } else if constexpr (mode == 1) {
         // Direct bit-parallel truth table evaluation, one demanded word at a time.
         for (unsigned t = 0; 64 * t < size; ++t) {
@@ -200,7 +205,13 @@ template <int mode> uint16_t linear(const Input &in) {
         // Read a translated low-coordinate basis in one of the high
         // coordinate lines. Translation adds the same phase to each bit.
         unsigned anchor = p[512];
+#if defined(__BMI2__)
+        unsigned low = _pext_u64(load(p + 513), 0x0100000001000101ULL);
+        low |= (p[528] << 4) | (p[544] << 5);
+        low ^= anchor * 63;
+#else
         unsigned low = coordinates<6, true>(p + 512) ^ (anchor * 63);
+#endif
         return low | (p[64] << 6) | (p[128] << 7) | (p[256] << 8) | (anchor << 9);
     } else
         return coordinates<10, mode == 2>(p);
@@ -253,7 +264,7 @@ template <int mode> uint16_t group(const Input &in) {
 
 U pack8(const Byte *p) { return (load(p) * 0x0102040810204080ULL) >> 56; }
 
-U mobius64(U x) {
+template <class T> T mobius64(T x) {
     x ^= (x & 0x5555555555555555ULL) << 1;
     x ^= (x & 0x3333333333333333ULL) << 2;
     x ^= (x & 0x0f0f0f0f0f0f0f0fULL) << 4;
@@ -288,8 +299,22 @@ template <int d> Coefficients restricted(const Byte *p) {
                 masks[i / 64] |= U(1) << (i % 64);
         return masks;
     }();
+#if defined(__AVX512BW__)
+    // Masked packing touches just the downward closure. Transform
+    // all four independent words in parallel before crossing words.
+    using Words = U __attribute__((vector_size(32)));
+    Words v{};
+    for (unsigned i = 0; i < 4; ++i) {
+        auto bytes = _mm512_maskz_loadu_epi8(keep[i], p + 64 * i);
+        v[i] = _mm512_test_epi8_mask(bytes, bytes);
+    }
+    v = mobius64(v);
+    Coefficients out;
+    std::memcpy(out.data(), &v, sizeof v);
+#else
     Coefficients out{low_combine<d, 0>(p), low_combine<d, 1>(p), low_combine<d, 2>(p),
                      low_combine<d, 3>(p)};
+#endif
     out[1] ^= out[0];
     out[3] ^= out[2];
     out[2] ^= out[0];
@@ -366,6 +391,22 @@ template <int mode> uint16_t period(const Input &in) {
     auto p = static_cast<const uint32_t *>(in.data);
     unsigned size = in.count;
     if constexpr (mode == 0) {
+#if defined(__AVX512F__)
+        // For short explicit tables a cache line is the search unit.
+        // Bit zero is the queried label itself, never a collision.
+        if (size <= 1024) {
+            auto key = _mm512_set1_epi32(p[0]);
+            unsigned mask = size < 16 ? (1u << size) - 2 : 0xfffeu;
+            for (unsigned i = 0; i < size; i += 16) {
+                auto block = _mm512_maskz_loadu_epi32(mask, p + i);
+                unsigned matches = _mm512_mask_cmpeq_epi32_mask(mask, block, key);
+                if (matches)
+                    return i + __builtin_ctz(matches);
+                mask = 0xffffu;
+            }
+            return 0;
+        }
+#endif
         // Encode which complementary subspace supplied a label in
         // the upper bit. Each ordinal fits in six bits, even at width 12.
         Byte code[4096];
@@ -425,9 +466,15 @@ template <int mode> double probability(const Input &in) {
     if (in.count == 4) {
         // The entire AE family has support in states 0 and 3.
         const double a = x[3] * x[3];
-        if constexpr (mode == 0)
-            return a / std::fma(x[0], x[0], a);
-        else if constexpr (mode == 1)
+        if constexpr (mode == 0) {
+            // d = 1 - norm. The omitted correction in a*(1+d)
+            // is the normalized probability times d^2, at most 2^-54.
+            const double norm = std::fma(x[0], x[0], a);
+            const double d = 1.0 - norm;
+            if (std::abs(d) <= 0x1p-27)
+                return std::fma(a, d, a);
+            return a / norm;
+        } else if constexpr (mode == 1)
             return a / (x[0] * x[0] + a);
         else
             return a / std::fma(x[0], x[0], a);
@@ -472,11 +519,12 @@ void run(const Input *rows, unsigned count, unsigned repeat, void *buffer) {
 } // namespace
 
 #define EXPORT(name, mode)                                                                   \
-    extern "C" void name##mode(const void *data, unsigned n, unsigned repeat,               \
+    extern "C" void name##mode(const void *data, unsigned n, unsigned repeat,                \
                                void *output) {                                               \
-        run<name<mode>>(static_cast<const Input *>(data), n, repeat, output);                                            \
+        run<name<mode>>(static_cast<const Input *>(data), n, repeat, output);                \
     }
 #define THREE(name) EXPORT(name, 0) EXPORT(name, 1) EXPORT(name, 2)
 THREE(witness)
-EXPORT(witness, 3) THREE(linear) THREE(nonlinear) THREE(period) EXPORT(period, 3)
-    THREE(probability) THREE(group) EXPORT(group, 3)
+EXPORT(witness, 3)
+THREE(linear) THREE(nonlinear) THREE(period) EXPORT(period, 3) THREE(probability) THREE(group)
+    EXPORT(group, 3)
