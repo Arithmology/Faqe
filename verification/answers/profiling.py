@@ -116,6 +116,8 @@ def probe(sampler, sites, name, rows, fn, out):
     return dict(
         fixed_ns=fixed,
         rotating_ns=rotated,
+        fixed_rounds_ns=measured[False],
+        rotating_rounds_ns=measured[True],
         samples=hits,
         lines=dict(lines.most_common()),
         instructions={
@@ -135,11 +137,13 @@ def main():
     # Fetch archives once before timing setup so network latency is excluded.
     for _ in run.workloads():
         pass
-    begin = perf_counter_ns()
-    prep = {}
-    for label, _, _, _ in run.workloads():
-        prep[label] = (perf_counter_ns() - begin) / 1e6
+    times = {}
+    for _ in range(7):
         begin = perf_counter_ns()
+        for label, _, _, _ in run.workloads():
+            times.setdefault(label, []).append((perf_counter_ns() - begin) / 1e6)
+            begin = perf_counter_ns()
+    prep = {k: median(v) for k, v in times.items()}
     rows, hot = setup()
     tracemalloc.start()
     list(run.workloads())
@@ -176,6 +180,7 @@ def main():
         cpu=model,
         arch=platform.machine(),
         setup_ms=prep,
+        setup_rounds_ms=times,
         formation_peak=peak,
         setup_hot=hot,
         cohorts=results,

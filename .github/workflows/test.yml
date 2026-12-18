@@ -45,11 +45,14 @@ jobs:
         if: matrix.os == 'ubuntu-latest'
         run: python verification/discovery.py > discovery.json
       - name: Check answer kernels and time matched classical controls
-        run: python verification/answers/run.py > answers.json
+        run: |
+          python verification/answers/run.py > answers.json
+          python verification/answers/run.py > answers-2.json
+          python verification/answers/run.py > answers-3.json
       - uses: actions/upload-artifact@v4
         with:
           name: answers-${{ matrix.os }}
-          path: answers.json
+          path: answers*.json
       - uses: actions/upload-artifact@v4
         if: matrix.os == 'ubuntu-latest'
         with:

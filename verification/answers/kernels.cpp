@@ -8,6 +8,8 @@
 #include <cstring>
 #if defined(__x86_64__)
 #include <immintrin.h>
+#elif defined(__aarch64__)
+#include <arm_neon.h>
 #endif
 
 namespace {
@@ -249,7 +251,8 @@ template <int mode> uint16_t group(const Input &in) {
         uint32_t first;
         std::memcpy(&first, p + 1, sizeof first);
         unsigned low = (first * 0x01020004u) >> 24;
-        if (low || in.width == 3)
+        // The three-bit result resolves nine of the fifteen possible positions.
+        if (__builtin_expect(low != 0, 1) || in.width == 3)
             return low;
         if (in.width == 5)
             return 8u << p[16];
@@ -417,6 +420,34 @@ template <int mode> uint16_t period(const Input &in) {
                 mask = match(_mm256_loadu_si256(reinterpret_cast<const __m256i_u *>(p + i)));
                 if (mask)
                     return i + __builtin_ctz(mask);
+            }
+            return 0;
+        }
+#elif defined(__aarch64__)
+        if (size == 4) {
+            auto x = vld1q_u32(p);
+            const uint32x4_t pos = {0, 1, 2, 3};
+            return vmaxvq_u32(vandq_u32(vceqq_u32(x, vdupq_laneq_u32(x, 0)), pos));
+        }
+        // Labels fit in the low halfword. Keep the 32-bit input layout
+        // and deinterleave within one load. At most one other match.
+        if (size <= 512) {
+            auto word = [p](unsigned i) {
+                return vld2q_u16(reinterpret_cast<const uint16_t *>(p + i)).val[0];
+            };
+            auto first = word(0);
+            auto key = vdupq_laneq_u16(first, 0);
+            const uint16x8_t index = {1, 2, 3, 4, 5, 6, 7, 8};
+            auto at = [key, index](uint16x8_t x) {
+                return vmaxvq_u16(vandq_u16(vceqq_u16(key, x), index));
+            };
+            unsigned pos = at(first);
+            if (pos > 1)
+                return pos - 1;
+            for (unsigned i = 8; i < size; i += 8) {
+                pos = at(word(i));
+                if (pos)
+                    return i + pos - 1;
             }
             return 0;
         }
