@@ -89,10 +89,7 @@ def probe(sampler, sites, name, rows, fn, out):
 
     def duration(reps, cycle):
         start = perf_counter_ns()
-        if cycle:
-            sampler.cycle_orders(fn, table, stride, count, copies, reps, dst)
-        else:
-            fn(table, count, copies * reps, dst)
+        sampler.cycle_orders(fn, table, stride if cycle else 0, count, copies, reps, dst)
         return perf_counter_ns() - start
 
     reps = 1
@@ -133,6 +130,9 @@ def main():
     dest.mkdir(exist_ok=True, parents=True)
     lib, sampler, sites = build(dest)
     # First pass reads the archive cache and times formation of each cohort.
+    # Fetch archives once before timing setup so network latency is excluded.
+    for _ in run.workloads():
+        pass
     begin = perf_counter_ns()
     prep = {}
     for label, _, _, _ in run.workloads():

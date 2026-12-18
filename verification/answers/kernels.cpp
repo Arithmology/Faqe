@@ -472,9 +472,9 @@ void run(const Input *rows, unsigned count, unsigned repeat, void *buffer) {
 } // namespace
 
 #define EXPORT(name, mode)                                                                   \
-    extern "C" void name##mode(const Input *rows, unsigned n, unsigned repeat,               \
+    extern "C" void name##mode(const void *data, unsigned n, unsigned repeat,               \
                                void *output) {                                               \
-        run<name<mode>>(rows, n, repeat, output);                                            \
+        run<name<mode>>(static_cast<const Input *>(data), n, repeat, output);                                            \
     }
 #define THREE(name) EXPORT(name, 0) EXPORT(name, 1) EXPORT(name, 2)
 THREE(witness)
