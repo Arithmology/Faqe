@@ -16,7 +16,19 @@ Revision [87bdfd0](https://github.com/mikkokotila/faqe/actions/runs/50345572559)
 
 The decoder processes two supplied rows at a time, as does linear learning on AVX2 builds without AVX-512BW. An odd last row runs alone. After timing, the runner checks output and bounds for zero through three rows. The report lists compiler features under `native_features`. Hosted machines with the same model name can expose different vector instructions.
 
-In [one follow-up](https://github.com/mikkokotila/faqe/actions/runs/50345912036), EPYC 9V74 and 9V45 each passed all five in three processes. In [the next](https://github.com/mikkokotila/faqe/actions/runs/50346270642), the 9V45 missed one group test despite a favorable median. The virtual M2 Pro passed four tasks in every process in both runs. Apple Forte still ties the fused control. Checking for a unit norm, correcting the significand and pairing divisions cost more than direct division in M1 Max pilots. These measurements do not establish consistent five-task wins across processors.
+The table counts successful processes in the follow-up sample on 18 December 2026. A process must pass all five tasks together for the last column. This includes nine local M1 Max processes and six hosted workflows ([1](https://github.com/mikkokotila/faqe/actions/runs/50345572559), [2](https://github.com/mikkokotila/faqe/actions/runs/50345912036), [3](https://github.com/mikkokotila/faqe/actions/runs/50346270642), [4](https://github.com/mikkokotila/faqe/actions/runs/50346831974), [5](https://github.com/mikkokotila/faqe/actions/runs/50347115395), [6](https://github.com/mikkokotila/faqe/actions/runs/50347330750)). The last two processors were additional hosts. The workflows ran the same kernel source with the eleven original input fingerprints. Hosted CPU selection is uncontrolled.
+
+| Processor | Runs | Backtracking | Polynomial | Simon | Amplitude | Group | All five |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Apple M1 Max | 9 | 8 | 8 | 8 | 0 | 6 | 0 |
+| Apple M2 Pro (Virtual) | 18 | 18 | 18 | 18 | 0 | 18 | 0 |
+| AMD EPYC 9V74 80-Core Processor | 15 | 15 | 15 | 15 | 15 | 15 | 15 |
+| AMD EPYC 9V45 96-Core Processor | 15 | 15 | 15 | 15 | 15 | 12 | 12 |
+| INTEL(R) XEON(R) PLATINUM 8573C | 6 | 6 | 6 | 6 | 6 | 6 | 6 |
+| AMD EPYC 7763 64-Core Processor | 18 | 7 | 18 | 18 | 17 | 15 | 6 |
+| Intel(R) Xeon(R) 6975P-C | 6 | 0 | 6 | 6 | 6 | 6 | 0 |
+
+The Xeon 8573C ran with GCC 13 and 15. The EPYC 9V45 misses were confined to the three published single-positive requests. On Apple, the Forte calculation ties its fused control by construction. Checking for a unit norm, correcting the significand and pairing divisions cost more than direct division in M1 Max pilots. Several other M1 Max comparisons missed the 18-round threshold despite faster medians. Maximum observed absolute probability error was below 1.12 × 10⁻¹⁶. These measurements do not establish consistent five-task wins across processors.
 
 ## Previous cross-platform results
 
