@@ -89,7 +89,9 @@ def probe(sampler, sites, name, rows, fn, out):
 
     def duration(reps, cycle):
         start = perf_counter_ns()
-        sampler.cycle_orders(fn, table, stride if cycle else 0, count, copies, reps, dst)
+        sampler.cycle_orders(
+            fn, table, stride if cycle else 0, count, copies, reps, dst
+        )
         return perf_counter_ns() - start
 
     reps = 1
