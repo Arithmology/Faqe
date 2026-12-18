@@ -222,31 +222,33 @@ template <unsigned n, bool gather> uint16_t coordinates(const Byte *p) {
 template <int mode> uint16_t linear(const Input &in) {
     auto p = static_cast<const Byte *>(in.data);
     if constexpr (mode == 0) {
-#if defined(__AVX2__) && defined(__BMI2__)
-        // Shifting the load by one fits *both* boundary probes.
-        // Bit (2^j - 1) is the original j-th singleton. No translation.
-#if defined(__AVX512BW__) && defined(__tune_znver4__)
-        // Keep the basis inside a 33-byte span on split-width loads.
-        constexpr U positions = 0x100010117ULL;
-        auto x = _mm512_maskz_loadu_epi8(positions, p + 512);
-        unsigned packed = _pext_u64(_mm512_test_epi8_mask(x, x), positions);
-        unsigned low = (packed >> 1) ^ ((packed & 1) * 575u);
-        return low | (p[64] << 6) | (p[128] << 7) | (p[256] << 8);
-#elif defined(__AVX512BW__)
+#if defined(__AVX512BW__) && defined(__BMI2__) && !defined(__tune_znver4__)
+        // Shifting a 64-byte load by one fits *both* boundary probes.
+        // Bit (2^j - 1) is the original j-th singleton.
         auto x = _mm512_loadu_si512(p + 1);
         auto bits = _mm512_test_epi8_mask(x, x);
         unsigned low = _pext_u64(bits, 0x800000008000808bULL);
         return low | (p[128] << 7) | (p[256] << 8) | (p[512] << 9);
-#else
+#elif defined(__AVX2__) && defined(__BMI2__) && !defined(__AVX512BW__)
+        // Six singletons fit in 32 bytes. Compose the remaining
+        // four binary digits in pairs to shorten the reduction.
         auto x = _mm256_loadu_si256(reinterpret_cast<const __m256i_u *>(p + 1));
         unsigned bits = _mm256_movemask_epi8(_mm256_cmpeq_epi8(x, _mm256_set1_epi8(1)));
-        unsigned low = _pext_u32(bits, 0x8000808bu) | (p[64] << 6);
-        return low | (p[128] << 7) | (p[256] << 8) | (p[512] << 9);
-#endif
+        unsigned low = _pext_u32(bits, 0x8000808bu);
+        unsigned first = p[64] + 2u * p[128];
+        unsigned last = p[256] + 2u * p[512];
+        return low | ((first + 4u * last) << 6);
 #else
         // Translate the low-coordinate basis and remove its common phase.
+#if defined(__AVX512BW__) && defined(__BMI2__)
+        constexpr U positions = 0x100010117ULL;
+        auto x = _mm512_loadu_si512(p + 512);
+        unsigned packed = _pext_u64(_mm512_test_epi8_mask(x, x), positions);
+        unsigned anchor = packed & 1, low = packed >> 1;
+#else
         unsigned anchor = p[512];
         unsigned low = coordinates<6, true>(p + 512);
+#endif
         return (low | (p[64] << 6) | (p[128] << 7) | (p[256] << 8)) ^ (anchor * 575u);
 #endif
     } else
@@ -622,22 +624,27 @@ void run(const Input *rows, unsigned count, unsigned repeat, void *buffer) {
 }
 } // namespace
 
-#define EXPORT(name, mode)                                                                   \
+#define BATCH(name, mode, paired)                                                            \
     extern "C" void name##mode(const void *data, unsigned n, unsigned repeat,                \
                                void *output) {                                               \
-        run<name<mode>>(static_cast<const Input *>(data), n, repeat, output);                \
+        run<name<mode>, paired>(static_cast<const Input *>(data), n, repeat, output);        \
     }
+#define EXPORT(name, mode) BATCH(name, mode, false)
 #define THREE(name) EXPORT(name, 0) EXPORT(name, 1) EXPORT(name, 2)
 THREE(witness)
 EXPORT(witness, 3)
-THREE(linear)
+#if defined(__AVX2__) && !defined(__AVX512BW__)
+BATCH(linear, 0, true)
+#else
+EXPORT(linear, 0)
+#endif
+EXPORT(linear, 1)
+EXPORT(linear, 2)
 THREE(nonlinear)
 THREE(period)
 EXPORT(period, 3)
 THREE(probability)
-extern "C" void group0(const void *data, unsigned n, unsigned repeat, void *out) {
-    run<group<0>, true>(static_cast<const Input *>(data), n, repeat, out);
-}
+BATCH(group, 0, true)
 EXPORT(group, 1)
 EXPORT(group, 2)
 EXPORT(group, 3)
