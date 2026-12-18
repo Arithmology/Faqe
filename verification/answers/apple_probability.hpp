@@ -131,6 +131,6 @@ void probability_pair(const Input *rows, double *out) {
 } // namespace
 
 extern "C" void probability_free(const void *data, unsigned n, unsigned repeat, void *out) {
-    run<single_probability, false, probability_pair>(static_cast<const Input *>(data), n,
+    run<single_probability, 1, probability_pair>(static_cast<const Input *>(data), n,
                                                      repeat, out);
 }

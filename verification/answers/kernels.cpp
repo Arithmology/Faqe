@@ -619,7 +619,7 @@ template <int mode> double probability(const Input &in) {
 
 // Repetition is solely for the timing harness. Prevent the compiler
 // from eliminating the writes or hoisting an answer across trials.
-template <auto solve, bool paired = false, auto solve_pair = nullptr>
+template <auto solve, unsigned block = 1, auto solve_pair = nullptr>
 void run(const Input *rows, unsigned count, unsigned repeat, void *buffer) {
     using Answer = decltype(solve(rows[0]));
     auto answers = static_cast<Answer *>(buffer);
@@ -629,11 +629,10 @@ void run(const Input *rows, unsigned count, unsigned repeat, void *buffer) {
         if constexpr (solve_pair != nullptr) {
             for (; i + 1 < count; i += 2)
                 solve_pair(rows + i, answers + i);
-        } else if constexpr (paired) {
-            for (; i + 1 < count; i += 2) {
-                answers[i] = solve(rows[i]);
-                answers[i + 1] = solve(rows[i + 1]);
-            }
+        } else if constexpr (block > 1) {
+            for (; i + block <= count; i += block)
+                for (unsigned j = 0; j < block; ++j)
+                    answers[i + j] = solve(rows[i + j]);
         }
         for (; i < count; ++i)
             answers[i] = solve(rows[i]);
@@ -642,17 +641,17 @@ void run(const Input *rows, unsigned count, unsigned repeat, void *buffer) {
 }
 } // namespace
 
-#define BATCH(name, mode, paired)                                                            \
+#define BATCH(name, mode, block)                                                             \
     extern "C" void name##mode(const void *data, unsigned n, unsigned repeat,                \
                                void *output) {                                               \
-        run<name<mode>, paired>(static_cast<const Input *>(data), n, repeat, output);        \
+        run<name<mode>, block>(static_cast<const Input *>(data), n, repeat, output);        \
     }
-#define EXPORT(name, mode) BATCH(name, mode, false)
+#define EXPORT(name, mode) BATCH(name, mode, 1)
 #define THREE(name) EXPORT(name, 0) EXPORT(name, 1) EXPORT(name, 2)
 THREE(witness)
 EXPORT(witness, 3)
 #if defined(__AVX2__) && !defined(__AVX512BW__)
-BATCH(linear, 0, true)
+BATCH(linear, 0, 2)
 #else
 EXPORT(linear, 0)
 #endif
@@ -662,7 +661,11 @@ THREE(nonlinear)
 THREE(period)
 EXPORT(period, 3)
 THREE(probability)
-BATCH(group, 0, true)
+#if defined(__AVX512F__)
+BATCH(group, 0, 3)
+#else
+BATCH(group, 0, 2)
+#endif
 EXPORT(group, 1)
 EXPORT(group, 2)
 EXPORT(group, 3)
