@@ -54,7 +54,7 @@ def _anf(table, degree):
 def _linear():
     points = np.arange(1024, dtype=np.uint16)
     for mask in range(1024):
-        table = (np.bitwise_count(points & mask) & 1).tolist()
+        table = np.bitwise_count(points & mask) & 1
         yield (table, 1), [1 << i for i in range(10) if mask >> i & 1]
 
 
@@ -67,7 +67,7 @@ def _nonlinear():
             terms = eligible[rng.random(len(eligible)) < 0.25]
             # Evaluate the monomials directly, independent of the inversion used to grade.
             values = (points[:, None] & terms) == terms
-            table = (values.sum(axis=1) % 2).tolist()
+            table = values.sum(axis=1, dtype=np.uint8) & 1
             yield (table, d), terms.tolist()
 
 
@@ -102,7 +102,6 @@ def _pool(n, mask):
 
 
 def _groups():
-
     def items(mask):
         return [i for i in range(mask.bit_length()) if mask >> i & 1]
 
@@ -457,7 +456,7 @@ def _sudoku(holes):
     clauses = [[-j] for j, domain in enumerate(domains, 1) if len(domain) == 1]
     for a, b in combinations(range(holes), 2):
         if any(missing[a] in u and missing[b] in u for u in units):
-            for value in set(domains[a]) & set(domains[b]):
+            for value in sorted(set(domains[a]) & set(domains[b])):
                 clauses.append(
                     [-(j + 1) if domains[j].index(value) else j + 1 for j in (a, b)]
                 )

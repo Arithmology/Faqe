@@ -25,7 +25,7 @@ class Input(ct.Structure):
 
 
 def puzzles(cases):
-    for n, clauses, bits in cases:
+    for n, clauses, valid in cases:
         assert 1 <= n <= 9 and len(clauses) <= 32
         # Clause order inside a disjunction cannot affect its truth.
         # Grade against the original unmodified problem below.
@@ -34,9 +34,10 @@ def puzzles(cases):
         for i, c in enumerate(unique):
             assert len(c) <= 3 and all(0 < abs(x) <= n for x in c)
             data[i, : len(c)] = [x if x > 0 else 9 - x for x in c]
-        v = _sudoku(n)[0][2] if bits == 3 else None
         solutions = {
-            x for x in range(1 << n) if _satisfies(x, clauses) and (v is None or v(x))
+            x
+            for x in range(1 << n)
+            if _satisfies(x, clauses) and (valid is None or valid(x))
         }
         yield data, n, solutions or {65535}
 
@@ -53,7 +54,7 @@ def polynomials(cases):
             answer = tuple(
                 sum(1 << (m % 64) for m in terms if m // 64 == j) for j in range(4)
             )
-        yield np.array(table, dtype=np.uint8), d, answer
+        yield np.asarray(table, dtype=np.uint8), d, answer
 
 
 def periods(cases):
@@ -91,7 +92,7 @@ def pools(tables):
 
 def workloads():
     # Consume the same generators as the simulation, without running any solvers.
-    grids = ((n, _sudoku(n)[0][1], 3) for n in range(1, 10))
+    grids = (_sudoku(n)[0] for n in range(1, 10))
     yield (
         "sudoku",
         "witness",
@@ -101,7 +102,7 @@ def workloads():
     yield (
         "cnf",
         "witness",
-        list(puzzles((7, cs, 6) for cs in fixtures._cnfs())),
+        list(puzzles((7, cs, None) for cs in fixtures._cnfs())),
         ("word_sat", "scalar_sat", "wide_sat"),
     )
     yield (
@@ -144,15 +145,15 @@ def workloads():
 def stress():
     """Independent checks outside the tuned timing corpus."""
     rng = random.Random(920819)
-    formulas = [(n, [[j] for j in range(1, n + 1)], 6) for n in range(1, 10)]
-    formulas.extend([(9, [[]], 6), (9, [], 6), (9, [[9], [-9]], 6)])
+    formulas = [(n, [[j] for j in range(1, n + 1)], None) for n in range(1, 10)]
+    formulas.extend([(9, [[]], None), (9, [], None), (9, [[9], [-9]], None)])
     for i in range(160):
         n = 1 + i % 9
         clauses = [
             [rng.choice((-1, 1)) * rng.randint(1, n) for _ in range(rng.randint(1, 3))]
             for _ in range(rng.randint(1, 32))
         ]
-        formulas.append((n, clauses, 6))
+        formulas.append((n, clauses, None))
     yield "witness", list(puzzles(formulas)), ("word_sat", "scalar_sat", "wide_sat")
     monomials = (
         ([int(x & m == m) for x in range(256)], max(2, m.bit_count()))
@@ -185,6 +186,17 @@ def stress():
         for _ in range(128)
     )
     yield "probability", list(states(vectors)), ("direct", "fma")
+
+
+def normalization_edges():
+    """Exercise both sides of the short reciprocal's guard at many phases."""
+    for direction in (-1, 1):
+        radius = math.sqrt(1 + direction * 2.0**-27)
+        for step in (0.0, radius, math.inf):
+            r = math.nextafter(radius, step)
+            for i in range(65):
+                angle = i * math.pi / 64
+                yield [r * math.cos(angle), 0, 0, r * math.sin(angle)], [2, 3], 0
 
 
 def check(name, rows, observed):
@@ -267,9 +279,9 @@ def race(lib, label, name, rows, refs, rounds):
         for m in refs
     }
     fastest = min(refs, key=med.get)
-    # Forte still uses the identical FMA expression. Group testing
-    # now extracts three coordinates in one word, even on a first hit.
-    same = label == "forte"
+    # Apple uses the same FMA and divide as its control. Group testing
+    # extracts three coordinates in one word, even on a first hit.
+    same = label == "forte" and platform.machine() != "x86_64"
     passed = (
         not same
         and rounds == 21
@@ -337,6 +349,8 @@ def main():
         for name, rows, refs in stress():
             race(lib, "stress", name, rows, refs, 1)
             counts[name] = len(rows)
+        edges = list(states(normalization_edges()))
+        race(lib, "stress", "probability", edges, ("direct", "fma"), 1)
     wins = {
         name: all(results[j]["win"] for j in group)
         for name, group in {
@@ -357,6 +371,7 @@ def main():
                 flags=flags,
                 rounds=args.rounds,
                 checks=counts,
+                normalization_edges=len(edges),
                 task_wins=wins,
                 results=results,
             ),

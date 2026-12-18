@@ -76,7 +76,11 @@ constexpr auto wide = wide_patterns();
 
 // Treat the support as one set. All clauses shrink it monotonically.
 // Each literal projects once into the register layout for this width.
-template <unsigned lanes> uint16_t support(const Byte *p, unsigned count) {
+using Bits128 = U __attribute__((vector_size(16)));
+using Bits256 = U __attribute__((vector_size(32)));
+using Bits512 = U __attribute__((vector_size(64)));
+template <class Set> uint16_t support(const Byte *p, unsigned count) {
+    constexpr unsigned lanes = sizeof(Set) / sizeof(U);
     constexpr auto values = []() {
         std::array<std::array<U, lanes>, 19> masks{};
         for (unsigned i = 0; i < 19; ++i)
@@ -84,7 +88,6 @@ template <unsigned lanes> uint16_t support(const Byte *p, unsigned count) {
                 masks[i][j] = (literal[i].tiles & (1u << j)) ? ~U(0) : literal[i].low;
         return masks;
     }();
-    using Set = U __attribute__((vector_size(lanes * 8)));
     alignas(64) static constexpr auto masks = values;
     auto read = [](unsigned j) {
         Set value;
@@ -126,10 +129,10 @@ template <int mode> uint16_t witness(const Input &in) {
             return __builtin_ctzll(live);
         }
         if (size == 128)
-            return support<2>(p, in.count);
+            return support<Bits128>(p, in.count);
         if (size == 256)
-            return support<4>(p, in.count);
-        return support<8>(p, in.count);
+            return support<Bits256>(p, in.count);
+        return support<Bits512>(p, in.count);
     } else if constexpr (mode == 1) {
         // Direct bit-parallel truth table evaluation, one demanded word at a time.
         for (unsigned t = 0; 64 * t < size; ++t) {
@@ -242,7 +245,7 @@ template <int mode> uint16_t group(const Input &in) {
         uint32_t first;
         std::memcpy(&first, p + 1, sizeof first);
         unsigned low = (first * 0x01020004u) >> 24;
-        if (low)
+        if (low || in.width == 3)
             return low;
         if (in.width == 5)
             return 8u << p[16];
@@ -479,8 +482,17 @@ template <int mode> double probability(const Input &in) {
         const double a = x[3] * x[3];
         if constexpr (mode == 1)
             return a / (x[0] * x[0] + a);
-        else
-            return a / std::fma(x[0], x[0], a);
+        const double norm = std::fma(x[0], x[0], a);
+#if defined(__x86_64__)
+        if constexpr (mode == 0) {
+            // d = 1 - norm. The omitted correction in a*(1+d)
+            // is the normalized probability times d^2, at most 2^-54.
+            const double d = 1.0 - norm;
+            if (std::abs(d) <= 0x1p-27)
+                return std::fma(a, d, a);
+        }
+#endif
+        return a / norm;
     }
     double a = 0, b = 0;
     if constexpr (mode == 0) {
