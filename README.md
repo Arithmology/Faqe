@@ -1,6 +1,6 @@
 # FAQE
 
-Run six classical workloads on a laptop and compare the results with archived quantum experiments. The Python API, JSON CLI and local MCP server use the same solvers. No quantum credentials, paid jobs or network service are required.
+Run eleven workloads on a laptop. Six compare classical solvers with archived quantum experiments. Five simulate quantum algorithms with [different levels of experimental evidence](docs/DISCOVERY.md). The Python API, JSON CLI and local MCP server use the same solvers. No quantum credentials, paid jobs or network service are required.
 
 ## Install
 
@@ -15,7 +15,7 @@ python -m pip install '.[agent]'
 faqe example
 ```
 
-With a wheel, install it directly using `python -m pip install './faqe-0.1.0-py3-none-any.whl[agent]'`. Omit `[agent]` if you only need Python and the CLI. After installation all six examples run offline, including a fresh 6-31G calculation for nitrogen.
+With a wheel, install it directly using `python -m pip install './faqe-0.2.0-py3-none-any.whl[agent]'`. Omit `[agent]` if you only need Python and the CLI. After installation all eleven examples run offline, including a fresh 6-31G calculation for nitrogen.
 
 ## Python API
 
@@ -48,9 +48,19 @@ faqe example nitrogen
 faqe benchmark rcs --width 12
 ```
 
+## Run the five discovery benchmarks
+
+```sh
+faqe benchmark discovery
+faqe example polynomial_learning
+echo '{"task":"backtracking","n":2,"clauses":[[1,2],[-1]]}' | faqe solve
+```
+
+Use `faqe.benchmark("discovery")` or the same MCP call for the suite. Individual names are `backtracking`, `polynomial_learning`, `simon`, `amplitude_estimation` and `group_testing`. Two replays use measured hardware distributions, two compare restricted cases with published rates and one has a simulation reference only. Read `evidence` and `scope` with each score. The simulations can cost more than directly solving the same inputs classically.
+
 ## Reproduce the comparisons
 
-`faqe benchmark all` runs the six archive comparisons. To run one, use its task name. [Measured results and modeled costs](docs/COMPARISON.md) describe the differences in objectives and budgets. The command reports elapsed time for the entire replay, including references and downloads. It does not report a QPU bill.
+`faqe benchmark all` runs the six comparisons below and the five discovery benchmarks. To run one, use its task name. [Measured results and modeled costs](docs/COMPARISON.md) describe the differences in objectives and budgets. The command reports elapsed time for the entire replay, including references and downloads. It does not report a QPU bill.
 
 | Task | Archive run | Inputs |
 |---|---|---|

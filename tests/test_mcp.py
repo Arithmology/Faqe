@@ -27,6 +27,22 @@ def test_stdio():
             req = catalog.structuredContent["examples"]["maxcut"]
             result = await client.call_tool("solve", {"request": req})
             assert not result.isError and result.structuredContent["best"] == 6
+            for name in (
+                "simon",
+                "polynomial_learning",
+                "amplitude_estimation",
+                "backtracking",
+                "group_testing",
+            ):
+                probe = catalog.structuredContent["examples"][name]
+                response = await client.call_tool("solve", {"request": probe})
+                assert (
+                    not response.isError and response.structuredContent["task"] == name
+                )
+            measured = await client.call_tool("benchmark", {"task": "backtracking"})
+            assert (
+                not measured.isError and measured.structuredContent["hardware"] is None
+            )
             invalid = await client.call_tool("solve", {"request": dict(req, n=1)})
             assert invalid.isError
             demo = await client.call_tool("example", {"task": "rcs"})

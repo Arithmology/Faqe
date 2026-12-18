@@ -7,6 +7,7 @@ from typing import Annotated, Literal
 import numpy as np
 from pydantic import BaseModel, ConfigDict, Field, StrictFloat, StrictInt, TypeAdapter
 
+from . import discovery
 from .benchmarks import TASKS, Task
 from .circuits import Circuit, Parity, Wire, compile_exact, complete, paired
 from .circuits.histories import Plan
@@ -86,11 +87,69 @@ class Sampling(Input):
     cells: Annotated[StrictInt, Field(ge=0, le=65536)] = 65536
 
 
+Bit = Annotated[StrictInt, Field(ge=0, le=1)]
+BooleanTable = Annotated[list[Bit], Field(min_length=2, max_length=4096)]
+
+
+class Backtracking(Input):
+    task: Literal["backtracking"]
+    n: Annotated[StrictInt, Field(ge=1, le=12)]
+    clauses: list[Annotated[list[StrictInt], Field(max_length=24)]] = Field(
+        max_length=1024
+    )
+    bits: Annotated[StrictInt, Field(ge=1, le=9)] = 6
+
+
+class Polynomial(Input):
+    task: Literal["polynomial_learning"]
+    table: BooleanTable
+    degree: Annotated[StrictInt, Field(ge=1, le=4)] = 2
+
+
+class Simon(Input):
+    task: Literal["simon"]
+    table: list[Annotated[StrictInt, Field(ge=0, le=2**32 - 1)]] = Field(
+        min_length=2, max_length=4096
+    )
+    shots: Size = 32
+    seed: Seed = 0
+
+
+class Amplitude(Input):
+    task: Literal["amplitude_estimation"]
+    amplitudes: list[Number] = Field(min_length=2, max_length=4096)
+    good: list[Index] = Field(max_length=4096)
+    bits: Annotated[StrictInt, Field(ge=1, le=12)] = 5
+
+
+class Group(Input):
+    task: Literal["group_testing"]
+    table: BooleanTable
+    shots: Annotated[StrictInt, Field(ge=1, le=128)] = 16
+    seed: Seed = 0
+
+
 Request = Annotated[
-    Cut | Independent | Pack | Spin | Nitrogen | Sampling, Field(discriminator="task")
+    Cut
+    | Independent
+    | Pack
+    | Spin
+    | Nitrogen
+    | Sampling
+    | Backtracking
+    | Polynomial
+    | Simon
+    | Amplitude
+    | Group,
+    Field(discriminator="task"),
 ]
 ADAPTER = TypeAdapter(Request)
 EXAMPLES = {
+    "backtracking": dict(n=3, clauses=[[1, 2], [-1, 3], [-2, 3], [-1, -2]]),
+    "polynomial_learning": dict(table=[0, 0, 0, 1, 1, 1, 1, 0], degree=2),
+    "simon": dict(table=[7, 2, 9, 1, 2, 7, 1, 9], shots=16, seed=8),
+    "amplitude_estimation": dict(amplitudes=[1.0, 1.0, 1.0, 1.0], good=[3], bits=5),
+    "group_testing": dict(table=[0, 1, 0, 1, 1, 1, 1, 1], shots=16, seed=1),
     "maxcut": dict(n=4, edges=[[0, 1, 1], [1, 2, 2], [2, 3, 1], [3, 0, 2]], shots=64),
     "independent_set": dict(n=5, edges=[[0, 1], [1, 2], [2, 3], [3, 4]]),
     "knapsack": dict(
@@ -103,7 +162,7 @@ EXAMPLES = {
 
 
 def catalog() -> dict[str, object]:
-    """Discover the request schema and six runnable offline examples."""
+    """Discover the request schema and all runnable offline examples."""
     return dict(
         schema=ADAPTER.json_schema(),
         examples={k: dict(task=k, **deepcopy(EXAMPLES[k])) for k in TASKS},
@@ -187,6 +246,16 @@ def solve(request: dict | Request) -> dict[str, object]:
         from .chemistry import nitrogen
 
         result = nitrogen(r.bond_angstrom)
+    elif isinstance(r, Backtracking):
+        result = discovery.backtracking(r.n, r.clauses, r.bits)
+    elif isinstance(r, Polynomial):
+        result = discovery.polynomial_learning(r.table, r.degree)
+    elif isinstance(r, Simon):
+        result = discovery.simon(r.table, r.shots, r.seed)
+    elif isinstance(r, Amplitude):
+        result = discovery.amplitude_estimation(r.amplitudes, r.good, r.bits)
+    elif isinstance(r, Group):
+        result = discovery.group_testing(r.table, r.shots, r.seed)
     else:
         result = _sample(r)
     return dict(task=r.task, mode="solve", **result)

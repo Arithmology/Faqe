@@ -18,7 +18,7 @@ from faqe.reference import exact_cut, exact_knapsack
 
 def test_examples():
     examples = faqe.catalog()["examples"]
-    assert len(examples) == 6
+    assert len(examples) == 11
     answers = {k: faqe.solve(req) for k, req in examples.items()}
     json.dumps(answers, allow_nan=False)
     assert answers["maxcut"]["best"] == 6
