@@ -248,6 +248,20 @@ def prepare(lib, label, name, rows, refs):
     return rows, funcs, output
 
 
+def check_pairs(name, rows, kernel):
+    """Check no rows, one tail, one pair and one pair with a tail."""
+    for size in range(4):
+        # The first unrequested row has no storage. A fourth answer
+        # would overwrite the sentinel even for the longest prefix.
+        inputs = (Input * 4)()
+        answers = np.full(4, 65535, dtype=np.uint16)
+        for i, (x, n, _) in enumerate(rows[:size]):
+            inputs[i] = Input(x.ctypes.data, len(x), n)
+        kernel(inputs, size, 1, answers.ctypes.data)
+        check(name, rows[:size], answers[:size])
+        assert (answers[size:] == 65535).all()
+
+
 def race(lib, label, name, rows, refs, rounds):
     rows, funcs, output = prepare(lib, label, name, rows, refs)
     methods = tuple(funcs)
@@ -293,6 +307,8 @@ def race(lib, label, name, rows, refs, rounds):
             elapsed = measure(m, repeats)
             check(name, rows, output)
             times[m].append(elapsed / (repeats * len(rows)))
+    if name in {"group", "linear"}:
+        check_pairs(name, rows, funcs["candidate"])
     med = {m: median(t) for m, t in times.items()}
     wins = {
         m: sum(a < b for a, b in zip(times["candidate"], times[m], strict=True))
