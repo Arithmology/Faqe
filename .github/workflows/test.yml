@@ -44,6 +44,9 @@ jobs:
       - name: Replay pinned discovery benchmarks
         if: matrix.os == 'ubuntu-latest'
         run: python verification/discovery.py > discovery.json
+      - name: Check division-free normalization against fused division
+        if: matrix.os == 'macos-15'
+        run: python verification/answers/run.py --division-free --rounds 1
       - name: Check answer kernels and time matched classical controls
         run: |
           python verification/answers/run.py > answers.json

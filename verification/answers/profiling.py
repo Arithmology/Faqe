@@ -1,5 +1,6 @@
 """Measure setup, steady execution, variable order, and sampled native hot spots."""
 
+import argparse
 import cProfile
 import ctypes as ct
 import hashlib
@@ -130,7 +131,13 @@ def probe(sampler, sites, name, rows, fn, out):
 def main():
     if not __debug__ or sys.byteorder != "little":
         raise RuntimeError("Enable checks on a supported little-endian host")
-    dest = Path(sys.argv[1]).resolve()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("destination", type=Path)
+    parser.add_argument("--division-free", action="store_true")
+    args = parser.parse_args()
+    if args.division_free and platform.machine() != "arm64":
+        parser.error("--division-free requires ARM64")
+    dest = args.destination.resolve()
     dest.mkdir(exist_ok=True, parents=True)
     lib, sampler, sites = build(dest)
     # First pass reads the archive cache and times formation of each cohort.
@@ -151,7 +158,9 @@ def main():
     tracemalloc.stop()
     results = {}
     for label, name, batch, refs in rows:
-        cases, funcs, output = run.prepare(lib, label, name, batch, refs)
+        cases, funcs, output = run.prepare(
+            lib, label, name, batch, refs, args.division_free
+        )
         fingerprint = hashlib.sha256()
         for x, n, _ in cases:
             fingerprint.update(bytes([n]))
@@ -179,6 +188,7 @@ def main():
     report = dict(
         cpu=model,
         arch=platform.machine(),
+        division_free=args.division_free,
         setup_ms=prep,
         setup_rounds_ms=times,
         formation_peak=peak,

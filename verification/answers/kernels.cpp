@@ -443,6 +443,21 @@ template <int mode> uint16_t period(const Input &in) {
                 _mm_movemask_ps(_mm_castsi128_ps(_mm_cmpeq_epi32(word, key))) & 14;
             return matches ? __builtin_ctz(matches) : 0;
         }
+#if defined(__AVX512F__)
+        if (size >= 16 && size <= 512) {
+            auto word = _mm512_loadu_si512(p);
+            auto key = _mm512_broadcastd_epi32(_mm512_castsi512_si128(word));
+            unsigned mask = _mm512_cmpeq_epi32_mask(word, key) & ~1u;
+            if (mask)
+                return __builtin_ctz(mask);
+            for (unsigned i = 16; i < size; i += 16) {
+                mask = _mm512_cmpeq_epi32_mask(_mm512_loadu_si512(p + i), key);
+                if (mask)
+                    return i + __builtin_ctz(mask);
+            }
+            return 0;
+        }
+#endif
         if (size <= 512) {
             auto word = _mm256_loadu_si256(reinterpret_cast<const __m256i_u *>(p));
             auto key = _mm256_broadcastd_epi32(_mm256_castsi256_si128(word));
@@ -604,18 +619,24 @@ template <int mode> double probability(const Input &in) {
 
 // Repetition is solely for the timing harness. Prevent the compiler
 // from eliminating the writes or hoisting an answer across trials.
-template <auto solve, bool paired = false>
+template <auto solve, unsigned block = 1, auto solve_pair = nullptr>
 void run(const Input *rows, unsigned count, unsigned repeat, void *buffer) {
     using Answer = decltype(solve(rows[0]));
     auto answers = static_cast<Answer *>(buffer);
     for (unsigned j = 0; j < repeat; ++j) {
         std::atomic_signal_fence(std::memory_order_seq_cst);
         unsigned i = 0;
-        if constexpr (paired) {
-            for (; i + 1 < count; i += 2) {
-                answers[i] = solve(rows[i]);
-                answers[i + 1] = solve(rows[i + 1]);
-            }
+        if constexpr (solve_pair != nullptr) {
+            for (; i + 1 < count; i += 2)
+                solve_pair(rows + i, answers + i);
+        } else if constexpr (block > 1) {
+            i = count - count % block;
+            const auto stop = rows + i;
+            auto dst = answers;
+            auto src = rows;
+            for (; src != stop; src += block, dst += block)
+                for (unsigned j = 0; j < block; ++j)
+                    dst[j] = solve(src[j]);
         }
         for (; i < count; ++i)
             answers[i] = solve(rows[i]);
@@ -624,17 +645,17 @@ void run(const Input *rows, unsigned count, unsigned repeat, void *buffer) {
 }
 } // namespace
 
-#define BATCH(name, mode, paired)                                                            \
+#define BATCH(name, mode, block)                                                             \
     extern "C" void name##mode(const void *data, unsigned n, unsigned repeat,                \
                                void *output) {                                               \
-        run<name<mode>, paired>(static_cast<const Input *>(data), n, repeat, output);        \
+        run<name<mode>, block>(static_cast<const Input *>(data), n, repeat, output);        \
     }
-#define EXPORT(name, mode) BATCH(name, mode, false)
+#define EXPORT(name, mode) BATCH(name, mode, 1)
 #define THREE(name) EXPORT(name, 0) EXPORT(name, 1) EXPORT(name, 2)
 THREE(witness)
 EXPORT(witness, 3)
 #if defined(__AVX2__) && !defined(__AVX512BW__)
-BATCH(linear, 0, true)
+BATCH(linear, 0, 2)
 #else
 EXPORT(linear, 0)
 #endif
@@ -644,9 +665,17 @@ THREE(nonlinear)
 THREE(period)
 EXPORT(period, 3)
 THREE(probability)
-BATCH(group, 0, true)
+#if defined(__AVX512F__)
+BATCH(group, 0, 3)
+#else
+BATCH(group, 0, 2)
+#endif
 EXPORT(group, 1)
 EXPORT(group, 2)
 EXPORT(group, 3)
 EXPORT(multiple, 0)
 EXPORT(multiple, 1)
+
+#if defined(__aarch64__)
+#include "apple_probability.hpp"
+#endif
