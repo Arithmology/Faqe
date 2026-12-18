@@ -325,6 +325,28 @@ def race(lib, label, name, rows, refs, rounds):
     )
 
 
+def native_features(flags):
+    # Hosts with the same model name can expose different vector widths.
+    definitions = subprocess.check_output(
+        ["c++", *flags, "-dM", "-E", "-x", "c++", "-"], input="", text=True
+    )
+    enabled = {
+        line.split()[1]
+        for line in definitions.splitlines()
+        if line.startswith("#define ")
+    }
+    features = (
+        "__ARM_NEON",
+        "__AVX2__",
+        "__AVX512BW__",
+        "__AVX512F__",
+        "__BMI2__",
+        "__FMA__",
+        "__tune_znver4__",
+    )
+    return [name.strip("_") for name in features if name in enabled]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--rounds", type=int, choices=(1, 7, 21), default=21)
@@ -390,6 +412,7 @@ def main():
                     ["c++", "--version"], text=True
                 ).splitlines()[0],
                 flags=flags,
+                native_features=native_features(flags[:-1]),
                 rounds=args.rounds,
                 checks=counts,
                 normalization_edges=len(edges),
