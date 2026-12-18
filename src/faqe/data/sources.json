@@ -1,4 +1,49 @@
 {
+  "AEN04V01.qasm": {
+    "bytes": 2768,
+    "sha256": "7aaa0cec0dff2b26df6369265e9530ecd66aecb991024548a4de0a5e539e912a",
+    "url": "https://raw.githubusercontent.com/ionq-publications/forte_aq29_data/3713aaa8104c33f288096dc45f12371ee54ccfa5/circuits/input/AEN04V01.qasm"
+  },
+  "AEN04V02.qasm": {
+    "bytes": 2994,
+    "sha256": "0fe95e2fc55d5e8bda00e891435a4d7cebae27cfcc7a69726f737481b37236d6",
+    "url": "https://raw.githubusercontent.com/ionq-publications/forte_aq29_data/3713aaa8104c33f288096dc45f12371ee54ccfa5/circuits/input/AEN04V02.qasm"
+  },
+  "AEN05V01.qasm": {
+    "bytes": 6112,
+    "sha256": "e63efc2d2678191386ebf5e31d14956617edd1db57c3d931048f49ef81453e87",
+    "url": "https://raw.githubusercontent.com/ionq-publications/forte_aq29_data/3713aaa8104c33f288096dc45f12371ee54ccfa5/circuits/input/AEN05V01.qasm"
+  },
+  "AEN05V02.qasm": {
+    "bytes": 7050,
+    "sha256": "d1c82b47f6549b9105ebb35bb76a1ef6cbe617361fd3f1d7f033447a5326bf82",
+    "url": "https://raw.githubusercontent.com/ionq-publications/forte_aq29_data/3713aaa8104c33f288096dc45f12371ee54ccfa5/circuits/input/AEN05V02.qasm"
+  },
+  "AEN06V01.qasm": {
+    "bytes": 13765,
+    "sha256": "afa4766dd623354f4254253257f0f8c7130db67e5e09b7c4cb7f2508ca4f8fa8",
+    "url": "https://raw.githubusercontent.com/ionq-publications/forte_aq29_data/3713aaa8104c33f288096dc45f12371ee54ccfa5/circuits/input/AEN06V01.qasm"
+  },
+  "AEN06V02.qasm": {
+    "bytes": 14605,
+    "sha256": "2df119acc508c497b5080bd4158a910886560443cd853c39891a885333b0cd07",
+    "url": "https://raw.githubusercontent.com/ionq-publications/forte_aq29_data/3713aaa8104c33f288096dc45f12371ee54ccfa5/circuits/input/AEN06V02.qasm"
+  },
+  "AEN06V03.qasm": {
+    "bytes": 14652,
+    "sha256": "09055bfcf2aaa4f374b68e875094ec38706bfb621d14b72db5da6de076361f2c",
+    "url": "https://raw.githubusercontent.com/ionq-publications/forte_aq29_data/3713aaa8104c33f288096dc45f12371ee54ccfa5/circuits/input/AEN06V03.qasm"
+  },
+  "AEN07V01.qasm": {
+    "bytes": 29562,
+    "sha256": "5a7ae9c16361f4f8011d7b128b05cec0d8dea48907867ada177c877158711b1c",
+    "url": "https://raw.githubusercontent.com/ionq-publications/forte_aq29_data/3713aaa8104c33f288096dc45f12371ee54ccfa5/circuits/input/AEN07V01.qasm"
+  },
+  "AEN07V02.qasm": {
+    "bytes": 29500,
+    "sha256": "9ae5bc5d9184620030cef282181f58868426cc4c6f5e33c08fb44e711e9589d6",
+    "url": "https://raw.githubusercontent.com/ionq-publications/forte_aq29_data/3713aaa8104c33f288096dc45f12371ee54ccfa5/circuits/input/AEN07V02.qasm"
+  },
   "Exp1.mat": {
     "bytes": 8513523,
     "sha256": "91a10b290575a088c3b7c28caf118c0d4e49dfa99de08432c4ac60fc49b9eb38",
@@ -379,10 +424,125 @@
     "sha256": "3b4c7f7095924f19aed3ef32c423fa2a6f074e02eae412413bba3a3e0e61398d",
     "url": "https://raw.githubusercontent.com/Quantinuum/quantinuum-hardware-h2-benchmark/d422a716977899d7d6603c9efadb44e89e495125/tfim/data/arb_ON_jobs.json"
   },
+  "aria-n10i1.txt": {
+    "bytes": 259336,
+    "sha256": "21b5ca7ce9f79d6a850f3ae209eb58cd11a29fd94d8d1a5fa27d5bf05dca2984",
+    "url": "https://raw.githubusercontent.com/reecejrobertson/simons-algorithm/c3af1901916f8b29dfaa4605b34176ed7f7daabf/data/IonQAria/n10i1.txt"
+  },
+  "aria-n10i2.txt": {
+    "bytes": 259334,
+    "sha256": "51fd5da8696867e8395cd207448c4fd7d698b54f93546cbcf53e721898e83f2b",
+    "url": "https://raw.githubusercontent.com/reecejrobertson/simons-algorithm/c3af1901916f8b29dfaa4605b34176ed7f7daabf/data/IonQAria/n10i2.txt"
+  },
+  "aria-n11i1.txt": {
+    "bytes": 267748,
+    "sha256": "89114b46a2321b210168a500dff5f1f276c0937612c2af23339b82a5707daeba",
+    "url": "https://raw.githubusercontent.com/reecejrobertson/simons-algorithm/c3af1901916f8b29dfaa4605b34176ed7f7daabf/data/IonQAria/n11i1.txt"
+  },
+  "aria-n11i2.txt": {
+    "bytes": 267692,
+    "sha256": "48368638ff1058f4b58d5de5265b9770f77667c0881e33643f619a47fb771e44",
+    "url": "https://raw.githubusercontent.com/reecejrobertson/simons-algorithm/c3af1901916f8b29dfaa4605b34176ed7f7daabf/data/IonQAria/n11i2.txt"
+  },
+  "aria-n12i1.txt": {
+    "bytes": 273266,
+    "sha256": "7ff7691375d81c51c2f7d39f9c79f4af804b326e793111a922416b7662834fde",
+    "url": "https://raw.githubusercontent.com/reecejrobertson/simons-algorithm/c3af1901916f8b29dfaa4605b34176ed7f7daabf/data/IonQAria/n12i1.txt"
+  },
+  "aria-n12i2.txt": {
+    "bytes": 273148,
+    "sha256": "d8eca5d1e1348f4181e417541cc46157e888c12ce06f7ba73ed1e4ba6ec5c0ed",
+    "url": "https://raw.githubusercontent.com/reecejrobertson/simons-algorithm/c3af1901916f8b29dfaa4605b34176ed7f7daabf/data/IonQAria/n12i2.txt"
+  },
+  "aria-n2i1.txt": {
+    "bytes": 331,
+    "sha256": "ea49c7c3109e5d6908c1f2f62734c9796f34235c4abd9190ccb3c640c3dd93af",
+    "url": "https://raw.githubusercontent.com/reecejrobertson/simons-algorithm/c3af1901916f8b29dfaa4605b34176ed7f7daabf/data/IonQAria/n2i1.txt"
+  },
+  "aria-n2i2.txt": {
+    "bytes": 303,
+    "sha256": "e9a605cf54205dcf9362ae3044139b4f30ed32ac3028bffccd9e63b9e9becb2a",
+    "url": "https://raw.githubusercontent.com/reecejrobertson/simons-algorithm/c3af1901916f8b29dfaa4605b34176ed7f7daabf/data/IonQAria/n2i2.txt"
+  },
+  "aria-n3i1.txt": {
+    "bytes": 1092,
+    "sha256": "220cada942578b67000720abb2fb03423d7f8d2d571392a7f1e2dfbf134ee315",
+    "url": "https://raw.githubusercontent.com/reecejrobertson/simons-algorithm/c3af1901916f8b29dfaa4605b34176ed7f7daabf/data/IonQAria/n3i1.txt"
+  },
+  "aria-n3i2.txt": {
+    "bytes": 1202,
+    "sha256": "ff68f16512c2de53d279f95483dd2d486b20cbef590cee706004f7d2c7c2069d",
+    "url": "https://raw.githubusercontent.com/reecejrobertson/simons-algorithm/c3af1901916f8b29dfaa4605b34176ed7f7daabf/data/IonQAria/n3i2.txt"
+  },
+  "aria-n4i1.txt": {
+    "bytes": 3887,
+    "sha256": "6165e51bf0d8c72c2ff7e8a855aa84e39164cf56b9fd4a4e986c437c2cd9e20e",
+    "url": "https://raw.githubusercontent.com/reecejrobertson/simons-algorithm/c3af1901916f8b29dfaa4605b34176ed7f7daabf/data/IonQAria/n4i1.txt"
+  },
+  "aria-n4i2.txt": {
+    "bytes": 4003,
+    "sha256": "b572796fd4244a5d97f33b22af5ec431c3f6d024c19d470c922f73ac2d439dc7",
+    "url": "https://raw.githubusercontent.com/reecejrobertson/simons-algorithm/c3af1901916f8b29dfaa4605b34176ed7f7daabf/data/IonQAria/n4i2.txt"
+  },
+  "aria-n5i1.txt": {
+    "bytes": 14448,
+    "sha256": "d42f84d60d0ba052b8bf261c2259d10ec1e950ded7fd677c13c2cf52de43044e",
+    "url": "https://raw.githubusercontent.com/reecejrobertson/simons-algorithm/c3af1901916f8b29dfaa4605b34176ed7f7daabf/data/IonQAria/n5i1.txt"
+  },
+  "aria-n5i2.txt": {
+    "bytes": 14643,
+    "sha256": "1e663cfcad1552597d1e37b2e14ca6d032b21fcaa7ff9713495de68cd13a8362",
+    "url": "https://raw.githubusercontent.com/reecejrobertson/simons-algorithm/c3af1901916f8b29dfaa4605b34176ed7f7daabf/data/IonQAria/n5i2.txt"
+  },
+  "aria-n6i1.txt": {
+    "bytes": 49537,
+    "sha256": "2b09ba6f4fc2714ae7f71ae2e71f537db569fbdde047f7cdab782abd2898e97b",
+    "url": "https://raw.githubusercontent.com/reecejrobertson/simons-algorithm/c3af1901916f8b29dfaa4605b34176ed7f7daabf/data/IonQAria/n6i1.txt"
+  },
+  "aria-n6i2.txt": {
+    "bytes": 50373,
+    "sha256": "ca81673f01b96a88011e3df1ec5171adde62d4df66512d22fe9979edfbafb881",
+    "url": "https://raw.githubusercontent.com/reecejrobertson/simons-algorithm/c3af1901916f8b29dfaa4605b34176ed7f7daabf/data/IonQAria/n6i2.txt"
+  },
+  "aria-n7i1.txt": {
+    "bytes": 133875,
+    "sha256": "b5c8774b29639559f3c485f8591cf677fe685f4882cccd42f330fe729a0f2018",
+    "url": "https://raw.githubusercontent.com/reecejrobertson/simons-algorithm/c3af1901916f8b29dfaa4605b34176ed7f7daabf/data/IonQAria/n7i1.txt"
+  },
+  "aria-n7i2.txt": {
+    "bytes": 135260,
+    "sha256": "66459f7acbbeaf614fca25161854675baaf13693595de945308a79b0da352ca5",
+    "url": "https://raw.githubusercontent.com/reecejrobertson/simons-algorithm/c3af1901916f8b29dfaa4605b34176ed7f7daabf/data/IonQAria/n7i2.txt"
+  },
+  "aria-n8i1.txt": {
+    "bytes": 214870,
+    "sha256": "46e392e39566123b522808292c06140daf3e4bd657a3b216ce0b3bd8621f9925",
+    "url": "https://raw.githubusercontent.com/reecejrobertson/simons-algorithm/c3af1901916f8b29dfaa4605b34176ed7f7daabf/data/IonQAria/n8i1.txt"
+  },
+  "aria-n8i2.txt": {
+    "bytes": 213451,
+    "sha256": "221744e32faf259b1add9a28e6777c94d9493ae1990110fe1b7b7cc3ec78d491",
+    "url": "https://raw.githubusercontent.com/reecejrobertson/simons-algorithm/c3af1901916f8b29dfaa4605b34176ed7f7daabf/data/IonQAria/n8i2.txt"
+  },
+  "aria-n9i1.txt": {
+    "bytes": 247358,
+    "sha256": "79aea26611b00dd7aef8330050c33ff143b4a3d838ef851643769943e54c03f4",
+    "url": "https://raw.githubusercontent.com/reecejrobertson/simons-algorithm/c3af1901916f8b29dfaa4605b34176ed7f7daabf/data/IonQAria/n9i1.txt"
+  },
+  "aria-n9i2.txt": {
+    "bytes": 247857,
+    "sha256": "25765b89caaddb9769184335520a5482ad02ebe5a06ff4740c5cd9eb4b4d9999",
+    "url": "https://raw.githubusercontent.com/reecejrobertson/simons-algorithm/c3af1901916f8b29dfaa4605b34176ed7f7daabf/data/IonQAria/n9i2.txt"
+  },
   "energies_n2_6-31g.txt": {
     "bytes": 2084,
     "sha256": "40a64b27d3f9c9d4d941850d30b2bdce881df4601073c97d04f7debdb1ad88d3",
     "url": "https://raw.githubusercontent.com/jrm874/sqd_data_repository/865bd762d3f96ee79bb362eb3dd46951b48b426e/classical_reference_energies/N2_6-31G/energies_n2_6-31g.txt"
+  },
+  "forte-AQ.json": {
+    "bytes": 9754933,
+    "sha256": "ebaa8563ed37a71e17c36bd72dcae6ab25bce65d8af0ff36f3d9f9f17d9c3474",
+    "url": "https://raw.githubusercontent.com/ionq-publications/forte_aq29_data/3713aaa8104c33f288096dc45f12371ee54ccfa5/results/data_AQcircuits.json"
   },
   "sqd_energies_d-4M.txt": {
     "bytes": 1224,

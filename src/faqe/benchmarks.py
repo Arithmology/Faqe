@@ -9,7 +9,7 @@ import tempfile
 from pathlib import Path
 from statistics import mean
 from time import perf_counter
-from typing import Literal
+from typing import Literal, get_args
 
 import numpy as np
 
@@ -202,24 +202,52 @@ def _rcs(width, backend):
     )
 
 
-Task = Literal["maxcut", "independent_set", "knapsack", "spin", "nitrogen", "rcs"]
-TASKS = ("maxcut", "independent_set", "knapsack", "spin", "nitrogen", "rcs")
+DiscoveryTask = Literal[
+    "backtracking",
+    "polynomial_learning",
+    "simon",
+    "amplitude_estimation",
+    "group_testing",
+]
+Task = Literal[
+    "maxcut",
+    "independent_set",
+    "knapsack",
+    "spin",
+    "nitrogen",
+    "rcs",
+    DiscoveryTask,
+]
+TASKS = get_args(Task)
 
 
 def benchmark(
-    task: Task,
+    task: Task | Literal["discovery"],
     *,
     width: int | None = None,
     backend: Literal["auto", "numpy", "metal", "statevector"] = "auto",
 ) -> dict[str, object]:
-    """Run one complete archive comparison. May download pinned data and compile local kernels."""
-    if task not in TASKS or backend not in ("auto", "numpy", "metal", "statevector"):
+    """Run a benchmark. Inspect evidence and scope before comparing scores. May download pinned data and compile local kernels."""
+    if task not in (*TASKS, "discovery") or backend not in (
+        "auto",
+        "numpy",
+        "metal",
+        "statevector",
+    ):
         raise ValueError("Invalid benchmark or backend")
     if task != "rcs" and (width is not None or backend != "auto"):
         raise ValueError("Width and backend apply only to rcs")
     if width is not None and (type(width) is not int or width not in range(12, 33, 4)):
         raise ValueError("Expected 12, 16, 20, 24, 28 or 32 qubits")
     start = perf_counter()
+    if task == "discovery":
+        results = [benchmark(name) for name in get_args(DiscoveryTask)]
+        return dict(
+            task=task,
+            mode="suite",
+            results=results,
+            elapsed_seconds=perf_counter() - start,
+        )
     native = shutil.which("rustc") is not None
     run = {
         "maxcut": lambda: _maxcut(native),
@@ -229,6 +257,10 @@ def benchmark(
         "nitrogen": _nitrogen,
         "rcs": lambda: _rcs(width, backend),
     }
-    return dict(
-        task=task, mode="archive", **run[task](), elapsed_seconds=perf_counter() - start
-    )
+    if task in run:
+        result = dict(mode="archive", **run[task]())
+    else:
+        from .discovery_benchmarks import compare
+
+        result = compare(task)
+    return dict(task=task, **result, elapsed_seconds=perf_counter() - start)

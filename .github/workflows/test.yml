@@ -32,6 +32,14 @@ jobs:
       - run: ruff check src tests && ruff format --check src tests
       - run: python -m pytest -q
       - run: cd "$RUNNER_TEMP" && faqe example
+      - name: Replay pinned discovery benchmarks
+        if: matrix.os == 'ubuntu-latest'
+        run: python verification/discovery.py > discovery.json
+      - uses: actions/upload-artifact@v4
+        if: matrix.os == 'ubuntu-latest'
+        with:
+          name: discovery-report
+          path: discovery.json
       - uses: actions/upload-artifact@v4
         if: matrix.os == 'ubuntu-latest'
         with:

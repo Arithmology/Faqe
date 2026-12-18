@@ -18,9 +18,9 @@ def main():
     demo.add_argument("task", choices=(*TASKS, "all"), nargs="?", default="all")
     bench = sub.add_parser(
         "benchmark",
-        help="Replay archive comparisons, downloading verified inputs if needed",
+        help="Run benchmarks, downloading verified inputs if needed",
     )
-    bench.add_argument("task", choices=(*TASKS, "all"))
+    bench.add_argument("task", choices=(*TASKS, "discovery", "all"))
     bench.add_argument("--width", type=int, choices=range(12, 33, 4))
     bench.add_argument(
         "--backend", choices=("auto", "numpy", "metal", "statevector"), default="auto"
