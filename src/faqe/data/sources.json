@@ -1,0 +1,392 @@
+{
+  "Exp1.mat": {
+    "bytes": 8513523,
+    "sha256": "91a10b290575a088c3b7c28caf118c0d4e49dfa99de08432c4ac60fc49b9eb38",
+    "url": "https://ndownloader.figshare.com/files/42973078"
+  },
+  "Exp10.mat": {
+    "bytes": 36033719,
+    "sha256": "19aab4ec4c96c150a37452783c72a8e3a4cb0dcd61028f4f62e2c98a0f279079",
+    "url": "https://ndownloader.figshare.com/files/42973135"
+  },
+  "Exp11.mat": {
+    "bytes": 31817527,
+    "sha256": "89a70460969590d54899254c0ef58bb686ee1399bbf7385fd7d32497492bed97",
+    "url": "https://ndownloader.figshare.com/files/42973123"
+  },
+  "Exp12.mat": {
+    "bytes": 35204024,
+    "sha256": "746615c429a659ba2cb8dde592bbed5b46cc0f83c2e37d141da9b740de7357bc",
+    "url": "https://ndownloader.figshare.com/files/42973120"
+  },
+  "Exp13.mat": {
+    "bytes": 33103245,
+    "sha256": "af7ffd6d78c797d6d55f7924b307063f2ed13054a7077dc5b2a229b4ad9bfd9c",
+    "url": "https://ndownloader.figshare.com/files/42973111"
+  },
+  "Exp14.mat": {
+    "bytes": 28627528,
+    "sha256": "300625c83e998ea1fef2a48c89c3b99e8ed0e548ac5f0c7fdd5f60f924a1c0c9",
+    "url": "https://ndownloader.figshare.com/files/42973129"
+  },
+  "Exp15.mat": {
+    "bytes": 27004996,
+    "sha256": "1216f56f9112ba3e0602514c9dc52b11c1004cc44a3d4d8652f5670d6e4dae5e",
+    "url": "https://ndownloader.figshare.com/files/42973126"
+  },
+  "Exp16.mat": {
+    "bytes": 28571474,
+    "sha256": "ae287e85591b7fbc87e6f586d208fe51d4955a5dd84449ad43c1e89d8e4efc3a",
+    "url": "https://ndownloader.figshare.com/files/42973132"
+  },
+  "Exp17.mat": {
+    "bytes": 23730691,
+    "sha256": "e6ea7f59967f4dbf9c8517abedd41475843df26ba9d4ac846b41c569a30c01a5",
+    "url": "https://ndownloader.figshare.com/files/42973114"
+  },
+  "Exp18.mat": {
+    "bytes": 30476580,
+    "sha256": "d1c69a6af7deea40b4140f6e4acdfcfa265e7ee0ecf83b606a85a121d8b19fa7",
+    "url": "https://ndownloader.figshare.com/files/42973117"
+  },
+  "Exp19.mat": {
+    "bytes": 6009628,
+    "sha256": "9db8402fcb93d355e26913a61857e846ae88c2faf8bcd4b9470960512cb32753",
+    "url": "https://ndownloader.figshare.com/files/42976183"
+  },
+  "Exp2.mat": {
+    "bytes": 8519865,
+    "sha256": "b6f9c0007e33b7d9324e112c57e8685fd0f35bf8695e2146f91036841accc7bb",
+    "url": "https://ndownloader.figshare.com/files/42973072"
+  },
+  "Exp20.mat": {
+    "bytes": 4397523,
+    "sha256": "4d2a2981423e01e3763dfe773d2f2c97bf6c5b2a51afcc821f403e520cfb200d",
+    "url": "https://ndownloader.figshare.com/files/42976171"
+  },
+  "Exp21.mat": {
+    "bytes": 4860441,
+    "sha256": "9e987e78de0e3418d49c0c3e0b17fb6b8455c2182aa5ef05ff3e44db9f85ae3a",
+    "url": "https://ndownloader.figshare.com/files/42976186"
+  },
+  "Exp22.mat": {
+    "bytes": 4858036,
+    "sha256": "ba363745a5a4c40c0f87e700fa949e8a9a44ae3450b47290948cd43ecea52b77",
+    "url": "https://ndownloader.figshare.com/files/42976174"
+  },
+  "Exp23.mat": {
+    "bytes": 4861305,
+    "sha256": "549b3ddd273c6a2b1c2f1d60581270314b1dc029cdc3737795b93906d78e049a",
+    "url": "https://ndownloader.figshare.com/files/42976180"
+  },
+  "Exp24.mat": {
+    "bytes": 4861495,
+    "sha256": "40116fa5e5a94e72b2b24553cdf0c03f10a71c7ce7511175bbae517916719ceb",
+    "url": "https://ndownloader.figshare.com/files/42976189"
+  },
+  "Exp25.mat": {
+    "bytes": 4860415,
+    "sha256": "1e3a9a6a7116bf08514bb5318238f26d179657a0a1c6704795bcaa3ea26c50d5",
+    "url": "https://ndownloader.figshare.com/files/42976177"
+  },
+  "Exp26.mat": {
+    "bytes": 17122741,
+    "sha256": "68a535b09e438f6c9cffeedec2b54f8e3b822522f94312e4898bc62796b10b63",
+    "url": "https://ndownloader.figshare.com/files/42976219"
+  },
+  "Exp27.mat": {
+    "bytes": 16654197,
+    "sha256": "c5a41dc403b755e3fe2ede1348ec08f87736e8a39b754c5e95b4939f518e544d",
+    "url": "https://ndownloader.figshare.com/files/42976222"
+  },
+  "Exp28.mat": {
+    "bytes": 15670370,
+    "sha256": "e351993a67c186ad6473ae9b06a0ddba1d22ff6767b757f35f99b9684e4e689c",
+    "url": "https://ndownloader.figshare.com/files/42976234"
+  },
+  "Exp29.mat": {
+    "bytes": 13656653,
+    "sha256": "093c4a6e05defdaa059b92ed419359ceeb0378165aca1120f104d399e7dc2fb5",
+    "url": "https://ndownloader.figshare.com/files/42976240"
+  },
+  "Exp3.mat": {
+    "bytes": 8516166,
+    "sha256": "5a0c0eebd8d4b48c6ba95fcf2af2689fc9e5245c74f7e7717020d91aaf0a5795",
+    "url": "https://ndownloader.figshare.com/files/42973081"
+  },
+  "Exp30.mat": {
+    "bytes": 10778555,
+    "sha256": "ad66bd927de70325ea7830bbe6472c136436509491f640f8bf97d690e58d06fb",
+    "url": "https://ndownloader.figshare.com/files/42976237"
+  },
+  "Exp31.mat": {
+    "bytes": 11418511,
+    "sha256": "fd6bf16fd259eff394414d887bbfce4965a30269f991509ccd262f3a1bccfa91",
+    "url": "https://ndownloader.figshare.com/files/42976231"
+  },
+  "Exp32.mat": {
+    "bytes": 12092857,
+    "sha256": "051d5ae6b41e58aa6155969d33c5333e9c0652a3d0c1167d14c8836949809102",
+    "url": "https://ndownloader.figshare.com/files/42976228"
+  },
+  "Exp33.mat": {
+    "bytes": 6830034,
+    "sha256": "4c7ae4647bfa9f0c1ccf32c88ef2d55c03e10a4930b7b4399d8f3ee210b1a5d8",
+    "url": "https://ndownloader.figshare.com/files/42976243"
+  },
+  "Exp34.mat": {
+    "bytes": 4214819,
+    "sha256": "448c8e6a025390bcc4d43deb434e656dc4c055862e59d85927c87f39888c05f1",
+    "url": "https://ndownloader.figshare.com/files/42976216"
+  },
+  "Exp35.mat": {
+    "bytes": 10308268,
+    "sha256": "19b6e67e61206f89a50b35dd5a6d6c6cfa1f88f1922f3cda3a2a5a2f9ed240f3",
+    "url": "https://ndownloader.figshare.com/files/42976225"
+  },
+  "Exp36.mat": {
+    "bytes": 17783326,
+    "sha256": "b024c899fafd9c2b8849238f5d00b75e459a46417038297748a531dccced2d45",
+    "url": "https://ndownloader.figshare.com/files/42976261"
+  },
+  "Exp37.mat": {
+    "bytes": 16378875,
+    "sha256": "5cacd7b4e60af4f2f85cf657163caa5b31e78aa120c3167d51fe479212c710d4",
+    "url": "https://ndownloader.figshare.com/files/42976264"
+  },
+  "Exp38.mat": {
+    "bytes": 18179193,
+    "sha256": "11734a99db75a43c4b3f3eab32a37b653a40c922abf08233e4d302521247396c",
+    "url": "https://ndownloader.figshare.com/files/42976279"
+  },
+  "Exp39.mat": {
+    "bytes": 13791094,
+    "sha256": "1e1842d7a5323a7c956573952ca284281458bcaaf0402e0190f221a28020d9c6",
+    "url": "https://ndownloader.figshare.com/files/42976270"
+  },
+  "Exp4.mat": {
+    "bytes": 8516842,
+    "sha256": "cc963870a9613e1948ac27554a791066e166edca3555f8817b595b0f697cd34d",
+    "url": "https://ndownloader.figshare.com/files/42973075"
+  },
+  "Exp40.mat": {
+    "bytes": 12168407,
+    "sha256": "6c7f6a926338a12176e194e3c7f1682b1aa2556976941b115722082335bcb2bf",
+    "url": "https://ndownloader.figshare.com/files/42976273"
+  },
+  "Exp41.mat": {
+    "bytes": 12165965,
+    "sha256": "4573e3d56402d96a1caef052b512c922096cd3e30b20eaf7d2c6cffc4ee1690d",
+    "url": "https://ndownloader.figshare.com/files/42976276"
+  },
+  "Exp42.mat": {
+    "bytes": 9017347,
+    "sha256": "28d78fa514caa1ed8e6306cfd382fa50ccfc8b631bf4464287c6928a5b03a565",
+    "url": "https://ndownloader.figshare.com/files/42976252"
+  },
+  "Exp43.mat": {
+    "bytes": 16351547,
+    "sha256": "a20dc4e102c5ddf519b0ae7a754ed8646f70e740fc0bd3ee74ea92278628008c",
+    "url": "https://ndownloader.figshare.com/files/42976258"
+  },
+  "Exp44.mat": {
+    "bytes": 18255019,
+    "sha256": "3d803f804d622960310d00c2e3144d626364278c1392edc46e33b0f09598b544",
+    "url": "https://ndownloader.figshare.com/files/42976255"
+  },
+  "Exp45.mat": {
+    "bytes": 18252720,
+    "sha256": "9958fea6402f607f6f04600f7380c10b6f046e51679bb738097eadd86311323b",
+    "url": "https://ndownloader.figshare.com/files/42976267"
+  },
+  "Exp5.mat": {
+    "bytes": 39614021,
+    "sha256": "bc3da340d669be7bde5e347f1114ced9a5669b646b32ee76070cce8fd509306d",
+    "url": "https://ndownloader.figshare.com/files/42973093"
+  },
+  "Exp6.mat": {
+    "bytes": 13371258,
+    "sha256": "7768cb136f845aaace20dbdb77578638984297abc1a41f34f5087e3539187f7f",
+    "url": "https://ndownloader.figshare.com/files/42973102"
+  },
+  "Exp7.mat": {
+    "bytes": 13373917,
+    "sha256": "552d4657f3c256bea6461c9414b54b77f42e7ba4989ac32236d4d96e49f111ca",
+    "url": "https://ndownloader.figshare.com/files/42973105"
+  },
+  "Exp8.mat": {
+    "bytes": 13372915,
+    "sha256": "8ada0ecfe0d2fffd013a2b50c1f7836e82ab1e7b103addd9b2468b67f4930f49",
+    "url": "https://ndownloader.figshare.com/files/42973108"
+  },
+  "Exp9.mat": {
+    "bytes": 10025474,
+    "sha256": "75c13e56639fd1c5ed2c90aacfe7908b9bdd4d037a3035ab09235972d87fa476",
+    "url": "https://ndownloader.figshare.com/files/42973099"
+  },
+  "RCS_N12_Experiment_10Circuits.json": {
+    "bytes": 1120405,
+    "sha256": "7d4077e61dd6e0dab6e63fc10b0bfddae23bfab23c59b2472ee8f3043e3d2673",
+    "url": "https://raw.githubusercontent.com/Quantinuum/quantinuum-hardware-h2-benchmark/d422a716977899d7d6603c9efadb44e89e495125/random_circuit_sampling/data/RCS_N12_Experiment_10Circuits.json"
+  },
+  "RCS_N16_Experiment_10Circuits.json": {
+    "bytes": 1552209,
+    "sha256": "afb98a717ae63a3b020ae5b6686bfe5521c0aa54bb91408b052e18521dcaa66c",
+    "url": "https://raw.githubusercontent.com/Quantinuum/quantinuum-hardware-h2-benchmark/d422a716977899d7d6603c9efadb44e89e495125/random_circuit_sampling/data/RCS_N16_Experiment_10Circuits.json"
+  },
+  "RCS_N20_Experiment_10Circuits.json": {
+    "bytes": 2038068,
+    "sha256": "79dfdc2b50be45c031737bf3debf1494491023128956acbcfdd1b602f8f2c2e7",
+    "url": "https://raw.githubusercontent.com/Quantinuum/quantinuum-hardware-h2-benchmark/d422a716977899d7d6603c9efadb44e89e495125/random_circuit_sampling/data/RCS_N20_Experiment_10Circuits.json"
+  },
+  "RCS_N24_Experiment_10Circuits.json": {
+    "bytes": 2543513,
+    "sha256": "13a0a420142f653c0463e7509036db51e1596d54f3ced653cee5015fea92fc7b",
+    "url": "https://raw.githubusercontent.com/Quantinuum/quantinuum-hardware-h2-benchmark/d422a716977899d7d6603c9efadb44e89e495125/random_circuit_sampling/data/RCS_N24_Experiment_10Circuits.json"
+  },
+  "RCS_N28_Experiment_10Circuits.json": {
+    "bytes": 3029975,
+    "sha256": "3a56f7e76835631c173a964e8a8b6c2f6e8d4edde23dd09beec6aee5674dd30c",
+    "url": "https://raw.githubusercontent.com/Quantinuum/quantinuum-hardware-h2-benchmark/d422a716977899d7d6603c9efadb44e89e495125/random_circuit_sampling/data/RCS_N28_Experiment_10Circuits.json"
+  },
+  "RCS_N32_Experiment_10Circuits.json": {
+    "bytes": 3534578,
+    "sha256": "fa96958d642d7d5b55f2f6837ec403bf412522d90cc2511907a0408f989408f2",
+    "url": "https://raw.githubusercontent.com/Quantinuum/quantinuum-hardware-h2-benchmark/d422a716977899d7d6603c9efadb44e89e495125/random_circuit_sampling/data/RCS_N32_Experiment_10Circuits.json"
+  },
+  "R_16_0.70_fcidump.txt": {
+    "bytes": 75614,
+    "sha256": "1a15ad822aeb5558356da2deb2c75038394cbbafaffad6bb28302939c1ed60f7",
+    "url": "https://raw.githubusercontent.com/jrm874/sqd_data_repository/865bd762d3f96ee79bb362eb3dd46951b48b426e/integrals/N2_6-31G/R_16_0.70_fcidump.txt"
+  },
+  "R_16_0.80_fcidump.txt": {
+    "bytes": 72519,
+    "sha256": "332ba0b22b2a6dbf1915b8276ff5f32aa8a66bc582302bd99944de612a9d0e1f",
+    "url": "https://raw.githubusercontent.com/jrm874/sqd_data_repository/865bd762d3f96ee79bb362eb3dd46951b48b426e/integrals/N2_6-31G/R_16_0.80_fcidump.txt"
+  },
+  "R_16_0.90_fcidump.txt": {
+    "bytes": 69116,
+    "sha256": "431378d406b9bd6c73a2a758356bcb13ea2b29df0f161892fcf30560f06e762e",
+    "url": "https://raw.githubusercontent.com/jrm874/sqd_data_repository/865bd762d3f96ee79bb362eb3dd46951b48b426e/integrals/N2_6-31G/R_16_0.90_fcidump.txt"
+  },
+  "R_16_1.00_fcidump.txt": {
+    "bytes": 66661,
+    "sha256": "c1720426b3f7be42ce2efb6479287500bbaad301bda75c7c62c28cb7fd2fd458",
+    "url": "https://raw.githubusercontent.com/jrm874/sqd_data_repository/865bd762d3f96ee79bb362eb3dd46951b48b426e/integrals/N2_6-31G/R_16_1.00_fcidump.txt"
+  },
+  "R_16_1.10_fcidump.txt": {
+    "bytes": 63856,
+    "sha256": "f3d9431a11436890125f5bf84731c04ffc201cc3956fe85f3405dac0375710ef",
+    "url": "https://raw.githubusercontent.com/jrm874/sqd_data_repository/865bd762d3f96ee79bb362eb3dd46951b48b426e/integrals/N2_6-31G/R_16_1.10_fcidump.txt"
+  },
+  "R_16_1.20_fcidump.txt": {
+    "bytes": 62765,
+    "sha256": "d8de1bdf1274e19bd84f425b2f564093b10bcd6ef3b8714d6eb9635475bcccb6",
+    "url": "https://raw.githubusercontent.com/jrm874/sqd_data_repository/865bd762d3f96ee79bb362eb3dd46951b48b426e/integrals/N2_6-31G/R_16_1.20_fcidump.txt"
+  },
+  "R_16_1.30_fcidump.txt": {
+    "bytes": 62322,
+    "sha256": "ad2de1e54e0f2a96c74abe985d0413cc6816b36966feed180427a4048a9a283e",
+    "url": "https://raw.githubusercontent.com/jrm874/sqd_data_repository/865bd762d3f96ee79bb362eb3dd46951b48b426e/integrals/N2_6-31G/R_16_1.30_fcidump.txt"
+  },
+  "R_16_1.40_fcidump.txt": {
+    "bytes": 62068,
+    "sha256": "34f5adceef6bee377f5729cec21ada38a4aa6a2ed12d792ae5800506d0a2043a",
+    "url": "https://raw.githubusercontent.com/jrm874/sqd_data_repository/865bd762d3f96ee79bb362eb3dd46951b48b426e/integrals/N2_6-31G/R_16_1.40_fcidump.txt"
+  },
+  "R_16_1.50_fcidump.txt": {
+    "bytes": 61532,
+    "sha256": "9ade57a44440868d3276765843a235ec73b58099dfbeb6cea681b90f3bc44745",
+    "url": "https://raw.githubusercontent.com/jrm874/sqd_data_repository/865bd762d3f96ee79bb362eb3dd46951b48b426e/integrals/N2_6-31G/R_16_1.50_fcidump.txt"
+  },
+  "R_16_1.60_fcidump.txt": {
+    "bytes": 61752,
+    "sha256": "3e968b648168874678706a6b7a48b6b52ad151db18c385fb267d0e41ed0919e9",
+    "url": "https://raw.githubusercontent.com/jrm874/sqd_data_repository/865bd762d3f96ee79bb362eb3dd46951b48b426e/integrals/N2_6-31G/R_16_1.60_fcidump.txt"
+  },
+  "R_16_1.70_fcidump.txt": {
+    "bytes": 61513,
+    "sha256": "2da3b7cabe5b6834f6de49d9b7dd3c708d206aba8085a83cf7df1ee0b6212911",
+    "url": "https://raw.githubusercontent.com/jrm874/sqd_data_repository/865bd762d3f96ee79bb362eb3dd46951b48b426e/integrals/N2_6-31G/R_16_1.70_fcidump.txt"
+  },
+  "R_16_1.80_fcidump.txt": {
+    "bytes": 61213,
+    "sha256": "aeb4158b6e904fe3a51b4d2216b9f66597a88b4635c63eb03565f094dc0d0281",
+    "url": "https://raw.githubusercontent.com/jrm874/sqd_data_repository/865bd762d3f96ee79bb362eb3dd46951b48b426e/integrals/N2_6-31G/R_16_1.80_fcidump.txt"
+  },
+  "R_16_1.90_fcidump.txt": {
+    "bytes": 61400,
+    "sha256": "107b29b8490b7edb0f76e6e811285ef3302b2f47e0f66a154c98f1404baab7b6",
+    "url": "https://raw.githubusercontent.com/jrm874/sqd_data_repository/865bd762d3f96ee79bb362eb3dd46951b48b426e/integrals/N2_6-31G/R_16_1.90_fcidump.txt"
+  },
+  "R_16_2.00_fcidump.txt": {
+    "bytes": 61257,
+    "sha256": "fd6d5bd77ed061a0d65def0d2df9c7efcb621ffc11bd1d98f4a9b6cbac044505",
+    "url": "https://raw.githubusercontent.com/jrm874/sqd_data_repository/865bd762d3f96ee79bb362eb3dd46951b48b426e/integrals/N2_6-31G/R_16_2.00_fcidump.txt"
+  },
+  "R_16_2.10_fcidump.txt": {
+    "bytes": 61398,
+    "sha256": "e6d6de3e4035fc9e84fd54ba7f81626f95c0159ccc6e5512e0c8fecfae514b8c",
+    "url": "https://raw.githubusercontent.com/jrm874/sqd_data_repository/865bd762d3f96ee79bb362eb3dd46951b48b426e/integrals/N2_6-31G/R_16_2.10_fcidump.txt"
+  },
+  "R_16_2.20_fcidump.txt": {
+    "bytes": 61205,
+    "sha256": "3c8f59e640276d8e32303102b3ae126dce7ca9a08e84fe56c126fc528c357066",
+    "url": "https://raw.githubusercontent.com/jrm874/sqd_data_repository/865bd762d3f96ee79bb362eb3dd46951b48b426e/integrals/N2_6-31G/R_16_2.20_fcidump.txt"
+  },
+  "R_16_2.30_fcidump.txt": {
+    "bytes": 61505,
+    "sha256": "4e8cc4f314c062751955ac33ef91801f2f652fc5d0af0366ccd4525a67a015a6",
+    "url": "https://raw.githubusercontent.com/jrm874/sqd_data_repository/865bd762d3f96ee79bb362eb3dd46951b48b426e/integrals/N2_6-31G/R_16_2.30_fcidump.txt"
+  },
+  "R_16_2.40_fcidump.txt": {
+    "bytes": 61337,
+    "sha256": "bd5b9f82db4cb586231b4a51cf39b068a8cd5b385ba168e908920ecf5eec03db",
+    "url": "https://raw.githubusercontent.com/jrm874/sqd_data_repository/865bd762d3f96ee79bb362eb3dd46951b48b426e/integrals/N2_6-31G/R_16_2.40_fcidump.txt"
+  },
+  "R_16_2.50_fcidump.txt": {
+    "bytes": 61296,
+    "sha256": "722b9de8c795ccfb6c8222460b8ab4089cded2fe50c42912ebf5241117debf49",
+    "url": "https://raw.githubusercontent.com/jrm874/sqd_data_repository/865bd762d3f96ee79bb362eb3dd46951b48b426e/integrals/N2_6-31G/R_16_2.50_fcidump.txt"
+  },
+  "R_16_2.60_fcidump.txt": {
+    "bytes": 61329,
+    "sha256": "c4e4fb60e4992a923a14249141507e44a190b53cfb47d4395b5425b1c691a450",
+    "url": "https://raw.githubusercontent.com/jrm874/sqd_data_repository/865bd762d3f96ee79bb362eb3dd46951b48b426e/integrals/N2_6-31G/R_16_2.60_fcidump.txt"
+  },
+  "R_16_2.70_fcidump.txt": {
+    "bytes": 61356,
+    "sha256": "bee81dd2ba55c4c40ca31926a78f194371b24c3356234adafedbef042dcb59ba",
+    "url": "https://raw.githubusercontent.com/jrm874/sqd_data_repository/865bd762d3f96ee79bb362eb3dd46951b48b426e/integrals/N2_6-31G/R_16_2.70_fcidump.txt"
+  },
+  "R_16_2.80_fcidump.txt": {
+    "bytes": 61339,
+    "sha256": "906b643603124155d0399ff86c1c2e0cfa8fa56d2bfb629a1207d2128e70f5bd",
+    "url": "https://raw.githubusercontent.com/jrm874/sqd_data_repository/865bd762d3f96ee79bb362eb3dd46951b48b426e/integrals/N2_6-31G/R_16_2.80_fcidump.txt"
+  },
+  "R_16_2.90_fcidump.txt": {
+    "bytes": 61356,
+    "sha256": "7df2156817d23568658054d4bae36282702870e4bf1d4f5932aec0c2b70838d0",
+    "url": "https://raw.githubusercontent.com/jrm874/sqd_data_repository/865bd762d3f96ee79bb362eb3dd46951b48b426e/integrals/N2_6-31G/R_16_2.90_fcidump.txt"
+  },
+  "R_16_3.00_fcidump.txt": {
+    "bytes": 61612,
+    "sha256": "1d05a7c57976a5cb56b0b6c86538d95adba44ece6a07671b0dde8a9769607924",
+    "url": "https://raw.githubusercontent.com/jrm874/sqd_data_repository/865bd762d3f96ee79bb362eb3dd46951b48b426e/integrals/N2_6-31G/R_16_3.00_fcidump.txt"
+  },
+  "arb_ON_jobs.json": {
+    "bytes": 156986,
+    "sha256": "3b4c7f7095924f19aed3ef32c423fa2a6f074e02eae412413bba3a3e0e61398d",
+    "url": "https://raw.githubusercontent.com/Quantinuum/quantinuum-hardware-h2-benchmark/d422a716977899d7d6603c9efadb44e89e495125/tfim/data/arb_ON_jobs.json"
+  },
+  "energies_n2_6-31g.txt": {
+    "bytes": 2084,
+    "sha256": "40a64b27d3f9c9d4d941850d30b2bdce881df4601073c97d04f7debdb1ad88d3",
+    "url": "https://raw.githubusercontent.com/jrm874/sqd_data_repository/865bd762d3f96ee79bb362eb3dd46951b48b426e/classical_reference_energies/N2_6-31G/energies_n2_6-31g.txt"
+  },
+  "sqd_energies_d-4M.txt": {
+    "bytes": 1224,
+    "sha256": "0e212969db7655bd343834d93b90c79d21f1c1c79c463a0cae78544dca06733e",
+    "url": "https://raw.githubusercontent.com/jrm874/sqd_data_repository/865bd762d3f96ee79bb362eb3dd46951b48b426e/experiments/N2_6-31G/sqd_hardware_energetics/sqd_energies_d-4M.txt"
+  }
+}

@@ -1,0 +1,1903 @@
+{
+  "claims": [
+    {
+      "id": "unique_a",
+      "statement": "Equal packed identities require an equal left index.",
+      "parameters": {
+        "z3": {
+          "variables": {
+            "a": "int",
+            "b": "int",
+            "c": "int",
+            "x": "int",
+            "y": "int",
+            "z": "int"
+          },
+          "assumptions": [
+            {
+              "coefficients": {
+                "a": 1
+              },
+              "op": ">=",
+              "rhs": 0
+            },
+            {
+              "coefficients": {
+                "a": 1
+              },
+              "op": "<=",
+              "rhs": 65535
+            },
+            {
+              "coefficients": {
+                "b": 1
+              },
+              "op": ">=",
+              "rhs": 0
+            },
+            {
+              "coefficients": {
+                "b": 1
+              },
+              "op": "<=",
+              "rhs": 65535
+            },
+            {
+              "coefficients": {
+                "c": 1
+              },
+              "op": ">=",
+              "rhs": 0
+            },
+            {
+              "coefficients": {
+                "c": 1
+              },
+              "op": "<=",
+              "rhs": 3
+            },
+            {
+              "coefficients": {
+                "x": 1
+              },
+              "op": ">=",
+              "rhs": 0
+            },
+            {
+              "coefficients": {
+                "x": 1
+              },
+              "op": "<=",
+              "rhs": 65535
+            },
+            {
+              "coefficients": {
+                "y": 1
+              },
+              "op": ">=",
+              "rhs": 0
+            },
+            {
+              "coefficients": {
+                "y": 1
+              },
+              "op": "<=",
+              "rhs": 65535
+            },
+            {
+              "coefficients": {
+                "z": 1
+              },
+              "op": ">=",
+              "rhs": 0
+            },
+            {
+              "coefficients": {
+                "z": 1
+              },
+              "op": "<=",
+              "rhs": 3
+            },
+            {
+              "coefficients": {
+                "a": 262144,
+                "b": 4,
+                "c": 1,
+                "x": -262144,
+                "y": -4,
+                "z": -1
+              },
+              "op": "==",
+              "rhs": 0
+            }
+          ],
+          "target": {
+            "coefficients": {
+              "a": 1,
+              "x": -1
+            },
+            "op": "==",
+            "rhs": 0
+          }
+        }
+      },
+      "stages": [
+        {
+          "solvers": [
+            "z3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "unique_b",
+      "statement": "Equal packed identities require an equal right index.",
+      "parameters": {
+        "z3": {
+          "variables": {
+            "a": "int",
+            "b": "int",
+            "c": "int",
+            "x": "int",
+            "y": "int",
+            "z": "int"
+          },
+          "assumptions": [
+            {
+              "coefficients": {
+                "a": 1
+              },
+              "op": ">=",
+              "rhs": 0
+            },
+            {
+              "coefficients": {
+                "a": 1
+              },
+              "op": "<=",
+              "rhs": 65535
+            },
+            {
+              "coefficients": {
+                "b": 1
+              },
+              "op": ">=",
+              "rhs": 0
+            },
+            {
+              "coefficients": {
+                "b": 1
+              },
+              "op": "<=",
+              "rhs": 65535
+            },
+            {
+              "coefficients": {
+                "c": 1
+              },
+              "op": ">=",
+              "rhs": 0
+            },
+            {
+              "coefficients": {
+                "c": 1
+              },
+              "op": "<=",
+              "rhs": 3
+            },
+            {
+              "coefficients": {
+                "x": 1
+              },
+              "op": ">=",
+              "rhs": 0
+            },
+            {
+              "coefficients": {
+                "x": 1
+              },
+              "op": "<=",
+              "rhs": 65535
+            },
+            {
+              "coefficients": {
+                "y": 1
+              },
+              "op": ">=",
+              "rhs": 0
+            },
+            {
+              "coefficients": {
+                "y": 1
+              },
+              "op": "<=",
+              "rhs": 65535
+            },
+            {
+              "coefficients": {
+                "z": 1
+              },
+              "op": ">=",
+              "rhs": 0
+            },
+            {
+              "coefficients": {
+                "z": 1
+              },
+              "op": "<=",
+              "rhs": 3
+            },
+            {
+              "coefficients": {
+                "a": 262144,
+                "b": 4,
+                "c": 1,
+                "x": -262144,
+                "y": -4,
+                "z": -1
+              },
+              "op": "==",
+              "rhs": 0
+            }
+          ],
+          "target": {
+            "coefficients": {
+              "b": 1,
+              "y": -1
+            },
+            "op": "==",
+            "rhs": 0
+          }
+        }
+      },
+      "stages": [
+        {
+          "solvers": [
+            "z3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "unique_c",
+      "statement": "Equal packed identities require an equal projection.",
+      "parameters": {
+        "z3": {
+          "variables": {
+            "a": "int",
+            "b": "int",
+            "c": "int",
+            "x": "int",
+            "y": "int",
+            "z": "int"
+          },
+          "assumptions": [
+            {
+              "coefficients": {
+                "a": 1
+              },
+              "op": ">=",
+              "rhs": 0
+            },
+            {
+              "coefficients": {
+                "a": 1
+              },
+              "op": "<=",
+              "rhs": 65535
+            },
+            {
+              "coefficients": {
+                "b": 1
+              },
+              "op": ">=",
+              "rhs": 0
+            },
+            {
+              "coefficients": {
+                "b": 1
+              },
+              "op": "<=",
+              "rhs": 65535
+            },
+            {
+              "coefficients": {
+                "c": 1
+              },
+              "op": ">=",
+              "rhs": 0
+            },
+            {
+              "coefficients": {
+                "c": 1
+              },
+              "op": "<=",
+              "rhs": 3
+            },
+            {
+              "coefficients": {
+                "x": 1
+              },
+              "op": ">=",
+              "rhs": 0
+            },
+            {
+              "coefficients": {
+                "x": 1
+              },
+              "op": "<=",
+              "rhs": 65535
+            },
+            {
+              "coefficients": {
+                "y": 1
+              },
+              "op": ">=",
+              "rhs": 0
+            },
+            {
+              "coefficients": {
+                "y": 1
+              },
+              "op": "<=",
+              "rhs": 65535
+            },
+            {
+              "coefficients": {
+                "z": 1
+              },
+              "op": ">=",
+              "rhs": 0
+            },
+            {
+              "coefficients": {
+                "z": 1
+              },
+              "op": "<=",
+              "rhs": 3
+            },
+            {
+              "coefficients": {
+                "a": 262144,
+                "b": 4,
+                "c": 1,
+                "x": -262144,
+                "y": -4,
+                "z": -1
+              },
+              "op": "==",
+              "rhs": 0
+            }
+          ],
+          "target": {
+            "coefficients": {
+              "c": 1,
+              "z": -1
+            },
+            "op": "==",
+            "rhs": 0
+          }
+        }
+      },
+      "stages": [
+        {
+          "solvers": [
+            "z3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "remaining",
+      "statement": "No more than one outstanding swap per consumed position.",
+      "parameters": {
+        "z3": {
+          "variables": {
+            "used": "int",
+            "i": "int",
+            "B": "int",
+            "new": "int"
+          },
+          "assumptions": [
+            {
+              "coefficients": {
+                "used": 1,
+                "i": -1
+              },
+              "op": "<=",
+              "rhs": 0
+            },
+            {
+              "coefficients": {
+                "i": 1,
+                "B": -1
+              },
+              "op": "<=",
+              "rhs": -1
+            },
+            {
+              "coefficients": {
+                "new": 1,
+                "used": -1
+              },
+              "op": "<=",
+              "rhs": 1
+            }
+          ],
+          "target": {
+            "coefficients": {
+              "new": 1,
+              "B": -1
+            },
+            "op": "<=",
+            "rhs": 0
+          }
+        }
+      },
+      "stages": [
+        {
+          "solvers": [
+            "z3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "handoff",
+      "statement": "The suffix plus the prefix covers the universe once.",
+      "parameters": {
+        "z3": {
+          "variables": {
+            "prefix": "int",
+            "B": "int",
+            "unseen": "int",
+            "U": "int"
+          },
+          "assumptions": [
+            {
+              "coefficients": {
+                "prefix": 1,
+                "B": -1
+              },
+              "op": "==",
+              "rhs": 0
+            },
+            {
+              "coefficients": {
+                "unseen": 1,
+                "B": 1,
+                "U": -1
+              },
+              "op": "==",
+              "rhs": 0
+            }
+          ],
+          "target": {
+            "coefficients": {
+              "prefix": 1,
+              "unseen": 1,
+              "U": -1
+            },
+            "op": "==",
+            "rhs": 0
+          }
+        }
+      },
+      "stages": [
+        {
+          "solvers": [
+            "z3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "progress",
+      "statement": "Each transition consumes a fresh word or finalizes at least one output.",
+      "parameters": {
+        "z3": {
+          "variables": {
+            "m": "int",
+            "m2": "int",
+            "fresh": "int",
+            "k": "int",
+            "k2": "int",
+            "accept": "int",
+            "old": "int"
+          },
+          "assumptions": [
+            {
+              "coefficients": {
+                "m": 1,
+                "m2": -1,
+                "fresh": -1
+              },
+              "op": "==",
+              "rhs": 0
+            },
+            {
+              "coefficients": {
+                "k": 1,
+                "k2": -1,
+                "accept": -1,
+                "old": -1
+              },
+              "op": "==",
+              "rhs": 0
+            },
+            {
+              "coefficients": {
+                "fresh": 1,
+                "old": 1
+              },
+              "op": "==",
+              "rhs": 1
+            },
+            {
+              "coefficients": {
+                "accept": 1
+              },
+              "op": ">=",
+              "rhs": 0
+            }
+          ],
+          "target": {
+            "coefficients": {
+              "m": 1,
+              "m2": -1,
+              "k": 1,
+              "k2": -1
+            },
+            "op": ">=",
+            "rhs": 1
+          }
+        }
+      },
+      "stages": [
+        {
+          "solvers": [
+            "z3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "envelope",
+      "statement": "A capped score cannot raise the remaining upper bound.",
+      "parameters": {
+        "z3": {
+          "variables": {
+            "a": "int",
+            "C": "int",
+            "D": "int",
+            "B": "int"
+          },
+          "assumptions": [
+            {
+              "coefficients": {
+                "a": 1,
+                "C": -1
+              },
+              "op": "<=",
+              "rhs": 0
+            },
+            {
+              "coefficients": {
+                "D": 1,
+                "B": -1,
+                "a": -1,
+                "C": 1
+              },
+              "op": "==",
+              "rhs": 0
+            }
+          ],
+          "target": {
+            "coefficients": {
+              "D": 1,
+              "B": -1
+            },
+            "op": "<=",
+            "rhs": 0
+          }
+        }
+      },
+      "stages": [
+        {
+          "solvers": [
+            "z3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "exponent",
+      "statement": "For B = 16(n+k), 3B/64 is at least 3(n+k)/4.",
+      "parameters": {
+        "z3": {
+          "variables": {
+            "B": "int",
+            "n": "int",
+            "k": "int"
+          },
+          "assumptions": [
+            {
+              "coefficients": {
+                "B": 1,
+                "n": -16,
+                "k": -16
+              },
+              "op": "==",
+              "rhs": 0
+            }
+          ],
+          "target": {
+            "coefficients": {
+              "B": 3,
+              "n": -48,
+              "k": -48
+            },
+            "op": ">=",
+            "rhs": 0
+          }
+        }
+      },
+      "stages": [
+        {
+          "solvers": [
+            "z3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "payload",
+      "statement": "For 100 outputs and widths through 32 the sampler arrays and PRNG states fit in 24896 bytes.",
+      "parameters": {
+        "z3": {
+          "variables": {
+            "n": "int",
+            "k": "int",
+            "B": "int"
+          },
+          "assumptions": [
+            {
+              "coefficients": {
+                "n": 1
+              },
+              "op": "<=",
+              "rhs": 32
+            },
+            {
+              "coefficients": {
+                "k": 1
+              },
+              "op": "==",
+              "rhs": 100
+            },
+            {
+              "coefficients": {
+                "B": 1,
+                "n": -16,
+                "k": -16
+              },
+              "op": "<=",
+              "rhs": 0
+            }
+          ],
+          "target": {
+            "coefficients": {
+              "B": 8,
+              "k": 5
+            },
+            "op": "<=",
+            "rhs": 17396
+          }
+        }
+      },
+      "stages": [
+        {
+          "solvers": [
+            "z3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "work",
+      "statement": "Fresh calls never exceed the number of input words.",
+      "parameters": {
+        "z3": {
+          "variables": {
+            "m": "int",
+            "used": "int",
+            "U": "int"
+          },
+          "assumptions": [
+            {
+              "coefficients": {
+                "m": 1
+              },
+              "op": ">=",
+              "rhs": 0
+            },
+            {
+              "coefficients": {
+                "m": 1,
+                "used": 1,
+                "U": -1
+              },
+              "op": "==",
+              "rhs": 0
+            }
+          ],
+          "target": {
+            "coefficients": {
+              "used": 1,
+              "U": -1
+            },
+            "op": "<=",
+            "rhs": 0
+          }
+        }
+      },
+      "stages": [
+        {
+          "solvers": [
+            "z3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mass_bound",
+      "statement": "The two child envelopes together cannot exceed scaled parent mass.",
+      "parameters": {
+        "z3": {
+          "variables": {
+            "left": "int",
+            "right": "int",
+            "whole": "int",
+            "b0": "int",
+            "b1": "int",
+            "c0": "int",
+            "c1": "int"
+          },
+          "assumptions": [
+            {
+              "coefficients": {
+                "left": 1,
+                "right": 1,
+                "whole": -1
+              },
+              "op": "==",
+              "rhs": 0
+            },
+            {
+              "coefficients": {
+                "b0": 1,
+                "left": -1
+              },
+              "op": "<=",
+              "rhs": 0
+            },
+            {
+              "coefficients": {
+                "b1": 1,
+                "right": -1
+              },
+              "op": "<=",
+              "rhs": 0
+            },
+            {
+              "coefficients": {
+                "b0": 1,
+                "c0": -1
+              },
+              "op": "<=",
+              "rhs": 0
+            },
+            {
+              "coefficients": {
+                "b1": 1,
+                "c1": -1
+              },
+              "op": "<=",
+              "rhs": 0
+            }
+          ],
+          "target": {
+            "coefficients": {
+              "b0": 1,
+              "b1": 1,
+              "whole": -1
+            },
+            "op": "<=",
+            "rhs": 0
+          }
+        }
+      },
+      "stages": [
+        {
+          "solvers": [
+            "z3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "capacity_bound",
+      "statement": "Child envelopes together cannot exceed the sum of child capacities.",
+      "parameters": {
+        "z3": {
+          "variables": {
+            "left": "int",
+            "right": "int",
+            "whole": "int",
+            "b0": "int",
+            "b1": "int",
+            "c0": "int",
+            "c1": "int"
+          },
+          "assumptions": [
+            {
+              "coefficients": {
+                "left": 1,
+                "right": 1,
+                "whole": -1
+              },
+              "op": "==",
+              "rhs": 0
+            },
+            {
+              "coefficients": {
+                "b0": 1,
+                "left": -1
+              },
+              "op": "<=",
+              "rhs": 0
+            },
+            {
+              "coefficients": {
+                "b1": 1,
+                "right": -1
+              },
+              "op": "<=",
+              "rhs": 0
+            },
+            {
+              "coefficients": {
+                "b0": 1,
+                "c0": -1
+              },
+              "op": "<=",
+              "rhs": 0
+            },
+            {
+              "coefficients": {
+                "b1": 1,
+                "c1": -1
+              },
+              "op": "<=",
+              "rhs": 0
+            }
+          ],
+          "target": {
+            "coefficients": {
+              "b0": 1,
+              "b1": 1,
+              "c0": -1,
+              "c1": -1
+            },
+            "op": "<=",
+            "rhs": 0
+          }
+        }
+      },
+      "stages": [
+        {
+          "solvers": [
+            "z3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "statement": "The sum of certified and outstanding weights is unchanged by settling an exact block.",
+      "parameters": {
+        "z3": {
+          "variables": {
+            "s": "int",
+            "a": "int",
+            "s2": "int",
+            "r": "int",
+            "r2": "int"
+          },
+          "assumptions": [
+            {
+              "coefficients": {
+                "s": 1,
+                "a": 1,
+                "s2": -1
+              },
+              "op": "==",
+              "rhs": 0
+            },
+            {
+              "coefficients": {
+                "r": 1,
+                "a": -1,
+                "r2": -1
+              },
+              "op": "==",
+              "rhs": 0
+            }
+          ],
+          "target": {
+            "coefficients": {
+              "s": 1,
+              "r": 1,
+              "s2": -1,
+              "r2": -1
+            },
+            "op": "==",
+            "rhs": 0
+          }
+        }
+      },
+      "stages": [
+        {
+          "solvers": [
+            "z3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "prune",
+      "statement": "A zero sum of nonnegative branch weights excludes either child.",
+      "parameters": {
+        "z3": {
+          "variables": {
+            "a": "int",
+            "b": "int"
+          },
+          "assumptions": [
+            {
+              "coefficients": {
+                "a": 1
+              },
+              "op": ">=",
+              "rhs": 0
+            },
+            {
+              "coefficients": {
+                "b": 1
+              },
+              "op": ">=",
+              "rhs": 0
+            },
+            {
+              "coefficients": {
+                "a": 1,
+                "b": 1
+              },
+              "op": "==",
+              "rhs": 0
+            }
+          ],
+          "target": {
+            "coefficients": {
+              "a": 1
+            },
+            "op": "==",
+            "rhs": 0
+          }
+        }
+      },
+      "stages": [
+        {
+          "solvers": [
+            "z3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "depth",
+      "statement": "The counted successors fit the available live-word budget under the supplied split counts.",
+      "parameters": {
+        "z3": {
+          "variables": {
+            "stable": "int",
+            "twice": "int",
+            "live": "int",
+            "next_level": "int"
+          },
+          "assumptions": [
+            {
+              "coefficients": {
+                "stable": 1,
+                "twice": 2,
+                "live": -1
+              },
+              "op": "<=",
+              "rhs": 0
+            },
+            {
+              "coefficients": {
+                "twice": 1
+              },
+              "op": ">=",
+              "rhs": 0
+            },
+            {
+              "coefficients": {
+                "next_level": 1,
+                "stable": -1,
+                "twice": -2
+              },
+              "op": "==",
+              "rhs": 0
+            }
+          ],
+          "target": {
+            "coefficients": {
+              "next_level": 1,
+              "live": -1
+            },
+            "op": "<=",
+            "rhs": 0
+          }
+        }
+      },
+      "stages": [
+        {
+          "solvers": [
+            "z3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "contrast_left",
+      "statement": "The mass and signed difference uniquely recover the left child.",
+      "parameters": {
+        "z3": {
+          "variables": {
+            "m": "int",
+            "left": "int",
+            "right": "int",
+            "delta": "int"
+          },
+          "assumptions": [
+            {
+              "coefficients": {
+                "m": 1,
+                "left": -1,
+                "right": -1
+              },
+              "op": "==",
+              "rhs": 0
+            },
+            {
+              "coefficients": {
+                "delta": 1,
+                "left": -1,
+                "right": 1
+              },
+              "op": "==",
+              "rhs": 0
+            }
+          ],
+          "target": {
+            "coefficients": {
+              "m": 1,
+              "delta": 1,
+              "left": -2
+            },
+            "op": "==",
+            "rhs": 0
+          }
+        }
+      },
+      "stages": [
+        {
+          "solvers": [
+            "z3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "contrast_right",
+      "statement": "The mass and signed difference uniquely recover the right child.",
+      "parameters": {
+        "z3": {
+          "variables": {
+            "m": "int",
+            "left": "int",
+            "right": "int",
+            "delta": "int"
+          },
+          "assumptions": [
+            {
+              "coefficients": {
+                "m": 1,
+                "left": -1,
+                "right": -1
+              },
+              "op": "==",
+              "rhs": 0
+            },
+            {
+              "coefficients": {
+                "delta": 1,
+                "left": -1,
+                "right": 1
+              },
+              "op": "==",
+              "rhs": 0
+            }
+          ],
+          "target": {
+            "coefficients": {
+              "m": 1,
+              "delta": -1,
+              "right": -2
+            },
+            "op": "==",
+            "rhs": 0
+          }
+        }
+      },
+      "stages": [
+        {
+          "solvers": [
+            "z3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "unseen_a",
+      "statement": "Below one complete slice of probes, output a still has an uninspected position.",
+      "parameters": {
+        "z3": {
+          "variables": {
+            "a": "int",
+            "b": "int",
+            "size": "int"
+          },
+          "assumptions": [
+            {
+              "coefficients": {
+                "a": 1
+              },
+              "op": ">=",
+              "rhs": 0
+            },
+            {
+              "coefficients": {
+                "b": 1
+              },
+              "op": ">=",
+              "rhs": 0
+            },
+            {
+              "coefficients": {
+                "a": 1,
+                "b": 1,
+                "size": -1
+              },
+              "op": "<=",
+              "rhs": -1
+            }
+          ],
+          "target": {
+            "coefficients": {
+              "a": 1,
+              "size": -1
+            },
+            "op": "<=",
+            "rhs": -1
+          }
+        }
+      },
+      "stages": [
+        {
+          "solvers": [
+            "z3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "unseen_b",
+      "statement": "Below one complete slice of probes, output b still has an uninspected position.",
+      "parameters": {
+        "z3": {
+          "variables": {
+            "a": "int",
+            "b": "int",
+            "size": "int"
+          },
+          "assumptions": [
+            {
+              "coefficients": {
+                "a": 1
+              },
+              "op": ">=",
+              "rhs": 0
+            },
+            {
+              "coefficients": {
+                "b": 1
+              },
+              "op": ">=",
+              "rhs": 0
+            },
+            {
+              "coefficients": {
+                "a": 1,
+                "b": 1,
+                "size": -1
+              },
+              "op": "<=",
+              "rhs": -1
+            }
+          ],
+          "target": {
+            "coefficients": {
+              "b": 1,
+              "size": -1
+            },
+            "op": "<=",
+            "rhs": -1
+          }
+        }
+      },
+      "stages": [
+        {
+          "solvers": [
+            "z3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "paired_paths",
+      "statement": "Combining equal real parts of conjugate contributions preserves the total.",
+      "parameters": {
+        "z3": {
+          "variables": {
+            "total": "int",
+            "diag": "int",
+            "upper": "int",
+            "lower": "int"
+          },
+          "assumptions": [
+            {
+              "coefficients": {
+                "total": 1,
+                "diag": -1,
+                "upper": -1,
+                "lower": -1
+              },
+              "op": "==",
+              "rhs": 0
+            },
+            {
+              "coefficients": {
+                "upper": 1,
+                "lower": -1
+              },
+              "op": "==",
+              "rhs": 0
+            }
+          ],
+          "target": {
+            "coefficients": {
+              "total": 1,
+              "diag": -1,
+              "lower": -2
+            },
+            "op": "==",
+            "rhs": 0
+          }
+        }
+      },
+      "stages": [
+        {
+          "solvers": [
+            "z3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "balanced_signs",
+      "statement": "A free sign with equal positive and negative multiplicities has zero sum.",
+      "parameters": {
+        "z3": {
+          "variables": {
+            "positive": "int",
+            "negative": "int",
+            "total": "int"
+          },
+          "assumptions": [
+            {
+              "coefficients": {
+                "positive": 1,
+                "negative": -1
+              },
+              "op": "==",
+              "rhs": 0
+            },
+            {
+              "coefficients": {
+                "total": 1,
+                "positive": -1,
+                "negative": 1
+              },
+              "op": "==",
+              "rhs": 0
+            }
+          ],
+          "target": {
+            "coefficients": {
+              "total": 1
+            },
+            "op": "==",
+            "rhs": 0
+          }
+        }
+      },
+      "stages": [
+        {
+          "solvers": [
+            "z3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "phase_split",
+      "statement": "The sum of the two Walsh child energies equals twice the sum of input energies.",
+      "parameters": {
+        "z3": {
+          "variables": {
+            "left": "int",
+            "energy": "int",
+            "inner": "int",
+            "right": "int"
+          },
+          "assumptions": [
+            {
+              "coefficients": {
+                "left": 1,
+                "energy": -1,
+                "inner": -2
+              },
+              "op": "==",
+              "rhs": 0
+            },
+            {
+              "coefficients": {
+                "right": 1,
+                "energy": -1,
+                "inner": 2
+              },
+              "op": "==",
+              "rhs": 0
+            }
+          ],
+          "target": {
+            "coefficients": {
+              "left": 1,
+              "right": 1,
+              "energy": -2
+            },
+            "op": "==",
+            "rhs": 0
+          }
+        }
+      },
+      "stages": [
+        {
+          "solvers": [
+            "z3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "phase_contrast",
+      "statement": "The Walsh contrast is four times the real inner product.",
+      "parameters": {
+        "z3": {
+          "variables": {
+            "left": "int",
+            "energy": "int",
+            "inner": "int",
+            "right": "int"
+          },
+          "assumptions": [
+            {
+              "coefficients": {
+                "left": 1,
+                "energy": -1,
+                "inner": -2
+              },
+              "op": "==",
+              "rhs": 0
+            },
+            {
+              "coefficients": {
+                "right": 1,
+                "energy": -1,
+                "inner": 2
+              },
+              "op": "==",
+              "rhs": 0
+            }
+          ],
+          "target": {
+            "coefficients": {
+              "left": 1,
+              "right": -1,
+              "inner": -4
+            },
+            "op": "==",
+            "rhs": 0
+          }
+        }
+      },
+      "stages": [
+        {
+          "solvers": [
+            "z3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hidden_average",
+      "statement": "After averaging, the denominator exponent equals the number of hidden pivots.",
+      "parameters": {
+        "z3": {
+          "variables": {
+            "free": "int",
+            "pivots": "int",
+            "hidden": "int",
+            "power": "int"
+          },
+          "assumptions": [
+            {
+              "coefficients": {
+                "free": 1,
+                "pivots": 1,
+                "hidden": -1
+              },
+              "op": "==",
+              "rhs": 0
+            },
+            {
+              "coefficients": {
+                "power": 1,
+                "hidden": -1,
+                "free": 1
+              },
+              "op": "==",
+              "rhs": 0
+            }
+          ],
+          "target": {
+            "coefficients": {
+              "power": 1,
+              "pivots": -1
+            },
+            "op": "==",
+            "rhs": 0
+          }
+        }
+      },
+      "stages": [
+        {
+          "solvers": [
+            "z3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "phase_count",
+      "statement": "After a bit is fixed, each pair of matched masks is replaced by at most one surviving mask.",
+      "parameters": {
+        "z3": {
+          "variables": {
+            "original": "int",
+            "singles": "int",
+            "pairs": "int",
+            "new": "int"
+          },
+          "assumptions": [
+            {
+              "coefficients": {
+                "original": 1,
+                "singles": -1,
+                "pairs": -2
+              },
+              "op": "==",
+              "rhs": 0
+            },
+            {
+              "coefficients": {
+                "new": 1,
+                "singles": -1,
+                "pairs": -1
+              },
+              "op": "<=",
+              "rhs": 0
+            }
+          ],
+          "target": {
+            "coefficients": {
+              "new": 1,
+              "pairs": 1,
+              "original": -1
+            },
+            "op": "<=",
+            "rhs": 0
+          }
+        }
+      },
+      "stages": [
+        {
+          "solvers": [
+            "z3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "wire_count",
+      "statement": "Two pending transfers per parity gate and one terminal per wire give a linear slot count.",
+      "parameters": {
+        "z3": {
+          "variables": {
+            "wires": "int",
+            "pairs": "int",
+            "n": "int",
+            "slots": "int"
+          },
+          "assumptions": [
+            {
+              "coefficients": {
+                "wires": 1,
+                "pairs": -2,
+                "n": -1
+              },
+              "op": "==",
+              "rhs": 0
+            },
+            {
+              "coefficients": {
+                "slots": 1,
+                "wires": -2,
+                "pairs": -1
+              },
+              "op": "==",
+              "rhs": 0
+            }
+          ],
+          "target": {
+            "coefficients": {
+              "slots": 1,
+              "pairs": -5,
+              "n": -2
+            },
+            "op": "==",
+            "rhs": 0
+          }
+        }
+      },
+      "stages": [
+        {
+          "solvers": [
+            "z3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cell_admission",
+      "statement": "Extending a partially filled cache within the reservation cannot exceed its budget.",
+      "parameters": {
+        "z3": {
+          "variables": {
+            "before": "int",
+            "reserved": "int",
+            "new": "int",
+            "added": "int",
+            "limit": "int"
+          },
+          "assumptions": [
+            {
+              "coefficients": {
+                "before": 1,
+                "reserved": -1
+              },
+              "op": "<=",
+              "rhs": 0
+            },
+            {
+              "coefficients": {
+                "new": 1,
+                "added": -1
+              },
+              "op": "<=",
+              "rhs": 0
+            },
+            {
+              "coefficients": {
+                "reserved": 1,
+                "added": 1,
+                "limit": -1
+              },
+              "op": "<=",
+              "rhs": 0
+            }
+          ],
+          "target": {
+            "coefficients": {
+              "before": 1,
+              "new": 1,
+              "limit": -1
+            },
+            "op": "<=",
+            "rhs": 0
+          }
+        }
+      },
+      "stages": [
+        {
+          "solvers": [
+            "z3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "residual_bits",
+      "statement": "Live measurement bits and uneliminated hidden bits fit in the mixing-gate count.",
+      "parameters": {
+        "z3": {
+          "variables": {
+            "mixes": "int",
+            "outputs": "int",
+            "hidden": "int",
+            "removed": "int",
+            "left": "int"
+          },
+          "assumptions": [
+            {
+              "coefficients": {
+                "mixes": 1,
+                "outputs": -1,
+                "hidden": -1
+              },
+              "op": "==",
+              "rhs": 0
+            },
+            {
+              "coefficients": {
+                "removed": 1,
+                "left": 1,
+                "hidden": -1
+              },
+              "op": "==",
+              "rhs": 0
+            },
+            {
+              "coefficients": {
+                "removed": 1
+              },
+              "op": ">=",
+              "rhs": 0
+            }
+          ],
+          "target": {
+            "coefficients": {
+              "outputs": 1,
+              "left": 1,
+              "mixes": -1
+            },
+            "op": "<=",
+            "rhs": 0
+          }
+        }
+      },
+      "stages": [
+        {
+          "solvers": [
+            "z3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "zero_count",
+      "statement": "Replacing one root preserves the zero counter within the number of roots.",
+      "parameters": {
+        "z3": {
+          "variables": {
+            "zeros": "int",
+            "old": "int",
+            "roots": "int",
+            "new": "int",
+            "after": "int"
+          },
+          "assumptions": [
+            {
+              "coefficients": {
+                "zeros": 1,
+                "old": -1,
+                "roots": -1
+              },
+              "op": "<=",
+              "rhs": -1
+            },
+            {
+              "coefficients": {
+                "new": 1
+              },
+              "op": "<=",
+              "rhs": 1
+            },
+            {
+              "coefficients": {
+                "after": 1,
+                "zeros": -1,
+                "old": 1,
+                "new": -1
+              },
+              "op": "==",
+              "rhs": 0
+            }
+          ],
+          "target": {
+            "coefficients": {
+              "after": 1,
+              "roots": -1
+            },
+            "op": "<=",
+            "rhs": 0
+          }
+        }
+      },
+      "stages": [
+        {
+          "solvers": [
+            "z3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "phase_exponent",
+      "statement": "With rank-nullity the squared phase sum exponent plus the rank is twice the hidden dimension.",
+      "parameters": {
+        "z3": {
+          "variables": {
+            "rank": "int",
+            "nullity": "int",
+            "h": "int",
+            "exponent": "int"
+          },
+          "assumptions": [
+            {
+              "coefficients": {
+                "rank": 1,
+                "nullity": 1,
+                "h": -1
+              },
+              "op": "==",
+              "rhs": 0
+            },
+            {
+              "coefficients": {
+                "exponent": 1,
+                "h": -1,
+                "nullity": -1
+              },
+              "op": "==",
+              "rhs": 0
+            }
+          ],
+          "target": {
+            "coefficients": {
+              "exponent": 1,
+              "rank": 1,
+              "h": -2
+            },
+            "op": "==",
+            "rhs": 0
+          }
+        }
+      },
+      "stages": [
+        {
+          "solvers": [
+            "z3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "streamed_row",
+      "statement": "Two group lists and three prefix lists fit within the one-row budget.",
+      "parameters": {
+        "z3": {
+          "variables": {
+            "t": "int",
+            "m": "int",
+            "groups": "int",
+            "cells": "int"
+          },
+          "assumptions": [
+            {
+              "coefficients": {
+                "t": 1,
+                "m": -1
+              },
+              "op": "<=",
+              "rhs": 0
+            },
+            {
+              "coefficients": {
+                "t": 1
+              },
+              "op": ">=",
+              "rhs": 0
+            },
+            {
+              "coefficients": {
+                "groups": 1,
+                "m": -1,
+                "t": 1
+              },
+              "op": "<=",
+              "rhs": 1
+            },
+            {
+              "coefficients": {
+                "cells": 1,
+                "groups": -2,
+                "t": -3
+              },
+              "op": "<=",
+              "rhs": 5
+            }
+          ],
+          "target": {
+            "coefficients": {
+              "cells": 1,
+              "m": -3
+            },
+            "op": "<=",
+            "rhs": 7
+          }
+        }
+      },
+      "stages": [
+        {
+          "solvers": [
+            "z3"
+          ]
+        }
+      ]
+    }
+  ]
+}
