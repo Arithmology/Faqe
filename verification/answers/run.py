@@ -249,18 +249,45 @@ def prepare(lib, label, name, rows, refs, division_free=False):
     return rows, funcs, output
 
 
-def check_pairs(name, rows, kernel):
-    """Check no rows, one tail, one pair and one pair with a tail."""
-    for size in range(4):
-        # The first unrequested row has no storage. A fourth answer
-        # would overwrite the sentinel even for the longest prefix.
-        inputs = (Input * 4)()
-        answers = np.full(4, 65535, dtype=np.uint16)
-        for i, (x, n, _) in enumerate(rows[:size]):
+def check_blocks(name, rows, kernel):
+    """Check empty batches and every tail for blocks of two or three."""
+    for size in range(6):
+        # The first unrequested row has no storage.
+        inputs = (Input * (size + 1))()
+        answers = np.full(size + 1, 65535, dtype=np.uint16)
+        prefix = [rows[j % len(rows)] for j in range(size)]
+        for i, (x, n, _) in enumerate(prefix):
             inputs[i] = Input(x.ctypes.data, len(x), n)
         kernel(inputs, size, 1, answers.ctypes.data)
-        check(name, rows[:size], answers[:size])
+        check(name, prefix, answers[:size])
         assert (answers[size:] == 65535).all()
+
+
+def check_probability_batches(lib):
+    """Match fused division on extremes, mixed pairs, tails and empty batches."""
+    vectors = []
+    for length, left, right in (
+        (4, 0, -537),
+        (4, -511, -537),
+        (16, -507, -508),
+        (16, 510, 509),
+        (4, 1, 0),
+        (16, 0, -537),
+        (16, -1, 1),
+        (4, 0, -1),
+    ):
+        x = np.zeros(length, dtype=np.float64)
+        x[0], x[-1] = 2.0**left, 2.0**right
+        vectors.append(x)
+    for count in range(len(vectors) + 1):
+        inputs = (Input * (count + 1))()
+        for i, x in enumerate(vectors[:count]):
+            inputs[i] = Input(x.ctypes.data, len(x), 0)
+        baseline = np.full(count + 1, -1.0)
+        observed = baseline.copy()
+        lib.probability0(inputs, count, 1, baseline.ctypes.data)
+        lib.probability_free(inputs, count, 1, observed.ctypes.data)
+        assert observed[-1] == -1.0 and observed.tobytes() == baseline.tobytes()
 
 
 def race(lib, label, name, rows, refs, rounds, division_free=False):
@@ -286,16 +313,16 @@ def race(lib, label, name, rows, refs, rounds, division_free=False):
                 output.view(np.uint8).fill(0xA5)
                 measure(m, 1)
                 check(name, rows, output)
-                if name == "probability" and division_free and m == "candidate":
-                    # Compare every output bit with the prior Apple reduction.
-                    direct = lib.probability0
-                    direct.argtypes = funcs[m].argtypes
-                    direct.restype = None
-                    prior = np.empty_like(output)
-                    direct(inp, len(rows), 1, prior.ctypes.data)
-                    assert prior.tobytes() == output.tobytes()
                 if name == "probability":
                     if m == "candidate":
+                        if division_free:
+                            # Compare all bits with the prior Apple reduction.
+                            direct = lib.probability0
+                            direct.argtypes = funcs[m].argtypes
+                            direct.restype = None
+                            prior = np.empty_like(output)
+                            direct(inp, len(rows), 1, prior.ctypes.data)
+                            assert prior.tobytes() == output.tobytes()
                         # Two-coordinate results must agree bit for bit.
                         saved = output.copy()
                     elif m == "fma":
@@ -317,7 +344,7 @@ def race(lib, label, name, rows, refs, rounds, division_free=False):
             check(name, rows, output)
             times[m].append(elapsed / (repeats * len(rows)))
     if name in {"group", "linear"}:
-        check_pairs(name, rows, funcs["candidate"])
+        check_blocks(name, rows, funcs["candidate"])
     med = {m: median(t) for m, t in times.items()}
     wins = {
         m: sum(a < b for a, b in zip(times["candidate"], times[m], strict=True))
@@ -325,7 +352,11 @@ def race(lib, label, name, rows, refs, rounds, division_free=False):
     }
     fastest = min(refs, key=med.get)
     # The default Apple path uses the same FMA and divide as its control.
-    same = label == "forte" and platform.machine() != "x86_64" and not division_free
+    same = (
+        label == "forte"
+        and platform.machine() != "x86_64"
+        and funcs["candidate"] is lib.probability0
+    )
     passed = (
         not same
         and rounds == 21
@@ -421,6 +452,8 @@ def main():
             15,
             247,
         ]
+        if args.division_free:
+            check_probability_batches(lib)
         counts = {}
         for name, rows, refs in stress():
             race(lib, "stress", name, rows, refs, 1, args.division_free)
