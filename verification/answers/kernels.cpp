@@ -230,14 +230,19 @@ template <int mode> uint16_t linear(const Input &in) {
         unsigned low = _pext_u64(bits, 0x800000008000808bULL);
         return low | (p[128] << 7) | (p[256] << 8) | (p[512] << 9);
 #elif defined(__AVX2__) && defined(__BMI2__) && !defined(__AVX512BW__)
-        // Six singletons fit in 32 bytes. Compose the remaining
-        // four binary digits in pairs to shorten the reduction.
+        // A byte just before 2^j contains the parity of all lower bits.
+        // Capture the paired boundaries 31/32, 127/128 and 511/512.
         auto x = _mm256_loadu_si256(reinterpret_cast<const __m256i_u *>(p + 1));
         unsigned bits = _mm256_movemask_epi8(_mm256_cmpeq_epi8(x, _mm256_set1_epi8(1)));
-        unsigned low = _pext_u32(bits, 0x8000808bu);
-        unsigned first = p[64] + 2u * p[128];
-        unsigned last = p[256] + 2u * p[512];
-        return low | ((first + 4u * last) << 6);
+        unsigned low = _pext_u32(bits, 0xc000808bu);
+        uint16_t left, right;
+        std::memcpy(&left, p + 127, 2);
+        std::memcpy(&right, p + 511, 2);
+        unsigned high = _pext_u32(left | (unsigned(right) << 16), 0x01010101);
+        unsigned code = low | (high << 7);
+        // Remove the first parity and undo the two prefix sums.
+        unsigned out = (code & 31u) | ((code >> 1) & ~31u);
+        return out ^ ((code ^ (code << 1)) & 0x140u);
 #else
         // Translate the low-coordinate basis and remove its common phase.
 #if defined(__AVX512BW__) && defined(__BMI2__)
