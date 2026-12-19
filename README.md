@@ -4,11 +4,11 @@ FAQE 0.3.2 runs eleven classical solvers in one Rust executable. The library, JS
 
 ## Install
 
-Download the matching `faqe-0.3.2-macos-15` (Apple Silicon) or `faqe-0.3.2-ubuntu-latest` (Linux x86-64) artifact from [Verify FAQE](https://github.com/mikkokotila/faqe/actions/workflows/test.yml). Unzip and run `chmod +x faqe faqe-mcp`. The `faqe` file alone includes the server. You can also build from the private repository with rustup and Cargo.
+Download the matching `faqe-0.3.2-macos-15` (Apple Silicon) or `faqe-0.3.2-ubuntu-latest` (Linux x86-64) artifact from [Verify FAQE](https://github.com/Arithmology/Faqe/actions/workflows/test.yml). Unzip and run `chmod +x faqe faqe-mcp`. The `faqe` file alone includes the server. You can also build from the private repository with rustup and Cargo.
 
 ```sh
-git clone https://github.com/mikkokotila/faqe.git
-cd faqe
+git clone https://github.com/Arithmology/Faqe.git
+cd Faqe
 cargo install --locked --path .
 faqe example
 ```
