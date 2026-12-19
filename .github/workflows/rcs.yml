@@ -2,6 +2,10 @@ name: Verify fresh RCS contraction
 on:
   workflow_dispatch:
     inputs:
+      rust_baseline:
+        description: Compare all circuits with 0.3.1 and gate 32-qubit performance
+        type: boolean
+        default: false
       reference:
         description: Recompute the pinned Python reference instead
         type: boolean
@@ -32,13 +36,25 @@ jobs:
       - run: python -m pip install ./reference
       - if: inputs.reference
         run: python verification/rcs_scores.py scores ${{ matrix.circuit }}
+      - if: ${{ inputs.rust_baseline && ! inputs.reference }}
+        uses: actions/checkout@v5
+        with:
+          ref: dc435e16490b8c015add62106ddaaa4645e9223c
+          path: baseline
+          persist-credentials: false
       - if: ${{ ! inputs.reference }}
         run: |
           if [[ ! -x /usr/bin/time ]]; then
             sudo apt-get update && sudo apt-get install -y time
           fi
           cargo build --locked --release --example rcs-audit
-          python verification/fresh.py --index ${{ matrix.circuit }} --out scores --paired
+          if [[ "${{ inputs.rust_baseline }}" == true ]]; then
+            cargo build --manifest-path baseline/Cargo.toml --locked --release --example rcs-audit
+            options=(--rust-baseline baseline/target/release/examples/rcs-audit)
+          else
+            options=(--paired)
+          fi
+          python verification/fresh.py --index ${{ matrix.circuit }} --out scores "${options[@]}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -59,4 +75,4 @@ jobs:
           pattern: rcs-*
           path: scores
           merge-multiple: true
-      - run: python verification/fresh.py --compare --out scores
+      - run: python verification/fresh.py ${{ inputs.rust_baseline && '--compare-32' || '--compare' }} --out scores

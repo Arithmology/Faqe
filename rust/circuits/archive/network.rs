@@ -306,6 +306,16 @@ fn wire((a, b): (C, C)) -> [C; 4] {
     [a, -b.conj(), b, a.conj()]
 }
 
+// ZZ is symmetric. Pick the copy end on the more expensive side of
+// the link. Moving a phase leaves the edge labels and graph unchanged.
+pub(super) fn copied(n: usize, link: usize) -> usize {
+    if n == 32 && matches!(link, 277 | 340 | 358 | 205) {
+        link - 1
+    } else {
+        link - 2
+    }
+}
+
 // Only the pinned H2 subset is accepted. Measure indices specify classical bits.
 fn parse(n: usize, qasm: &str) -> Result<Vec<Node>> {
     let mut nodes: Vec<_> = (0..n)
@@ -362,9 +372,9 @@ fn parse(n: usize, qasm: &str) -> Result<Vec<Node>> {
                 let mut data = vec![ZERO; 8];
                 for (k, v) in data.iter_mut().enumerate() {
                     let same = (k >> 1) & 1 == k >> 2;
-                    let d1 = match (p, same) {
-                        (0, true) => ONE,
-                        (0, false) => ZERO,
+                    let d1 = match (axis + p == copied(n, axis + 2), same) {
+                        (true, true) => ONE,
+                        (true, false) => ZERO,
                         (_, true) => d,
                         (_, false) => d.conj(),
                     };
@@ -650,7 +660,8 @@ impl Network {
                     rotate(&mut v, step, changes[i]);
                 }
                 let u = factor(&mut v, p.step);
-                let mut packed = vec![[0.; 2]; v.len()].into_boxed_slice();
+                let mut packed =
+                    vec![[0.; 2]; layout.base[p.node + 1] - layout.base[p.node]].into_boxed_slice();
                 layout.pack(p.node, &v, &mut packed);
                 (packed, u)
             });

@@ -29,10 +29,27 @@ fn address(r:u32,b:u32)->u32{
 "#;
 
 fn kernel(s: &mut String, i: usize, o: usize) {
+    // The wide expansion shares one row across a workgroup. Each lane
+    // writes one output after all 32 inputs have left the state buffer.
+    if i == 32 && o == 128 {
+        s.push_str(r#"
+var<workgroup> source:array<vec2f,32>;
+@compute @workgroup_size(128) fn m32_128(@builtin(workgroup_id) g:vec3u, @builtin(local_invocation_index) j:u32){
+    let base=address(g.x,p.x+160u);
+    let c=p.y+(g.x>>p.w)*4096u;
+    if j<32u { source[j]=v[base+lut[p.x+j]]; }
+    workgroupBarrier();
+    var z=vec2f(0.);
+    for(var k=0u;k<32u;k++){z=mac(z,source[k],coeff[c+j*32u+k]);}
+    v[base+lut[p.x+32u+j]]=z;
+}
+"#);
+        return;
+    }
     writeln!(
         s,
         "@compute @workgroup_size(128) fn m{i}_{o}(@builtin(global_invocation_id) id:vec3u){{
-        let r=id.x+p.w; if id.x>=p.z{{return;}}
+        let r=id.x; let c=p.y+(r>>p.w)*{i}u*{o}u; if id.x>=p.z{{return;}}
         let base=address(r,p.x+{}u);",
         i + o
     )
@@ -43,7 +60,7 @@ fn kernel(s: &mut String, i: usize, o: usize) {
             s,
             "var x:array<vec2f,{i}>;for(var a=0u;a<{i}u;a++){{x[a]=v[base+lut[p.x+a]];}}
           for(var b=0u;b<{o}u;b++){{
-          var z=vec2f(0.); for(var a=0u;a<{i}u;a++){{z=mac(z,x[a],coeff[p.y+b*{i}u+a]);}}
+          var z=vec2f(0.); for(var a=0u;a<{i}u;a++){{z=mac(z,x[a],coeff[c+b*{i}u+a]);}}
           v[base+lut[p.x+{i}u+b]]=z;}}"
         )
         .unwrap();
@@ -54,7 +71,7 @@ fn kernel(s: &mut String, i: usize, o: usize) {
         for j in 0..o {
             writeln!(s, "var z{j}=vec2f(0.);").unwrap();
             for k in 0..i {
-                writeln!(s, "z{j}=mac(z{j},x{k},coeff[p.y+{}u]);", j * i + k).unwrap()
+                writeln!(s, "z{j}=mac(z{j},x{k},coeff[c+{}u]);", j * i + k).unwrap()
             }
             writeln!(s, "v[base+lut[p.x+{}u]]=z{j};", i + j).unwrap();
         }
@@ -120,7 +137,16 @@ impl DeviceMaps {
                 names.push(format!("m{}_{}", shape.0, shape.1));
                 names.len() - 1
             });
-            desc.push((pipeline, table.len(), m.rows));
+            desc.push((
+                pipeline,
+                table.len(),
+                if shape == (32, 128) {
+                    m.rows * 128
+                } else {
+                    m.rows
+                },
+                (m.rows / m.banks).ilog2(),
+            ));
             table.extend(
                 m.read
                     .iter()
@@ -131,17 +157,17 @@ impl DeviceMaps {
         }
         let mut work = vec![];
         let mut params = vec![];
-        let mut step = |i, x, y, rows: usize| {
+        let mut step = |i, x, y, rows: usize, shift| {
             work.push((i, rows.div_ceil(128) as u32));
-            params.extend([x as u32, y as u32, rows as u32, 0]);
+            params.extend([x as u32, y as u32, rows as u32, shift]);
             params.resize(params.len() + 60, 0);
         };
         for s in 0..l.slices {
-            step(0, 0, 0, l.seed.len());
-            for (j, &(p, a, r)) in desc.iter().enumerate() {
-                step(p, a, l.lane(j + 1, s), r);
+            step(0, 0, 0, l.seed.len(), 0);
+            for (j, &(p, a, r, shift)) in desc.iter().enumerate() {
+                step(p, a, l.lane(j + 1, s), r, shift);
             }
-            step(1, l.seed.len(), s * l.end.len(), l.end.len());
+            step(1, l.seed.len(), s * l.end.len(), l.end.len(), 0);
         }
         let lut = data(BufferUsages::STORAGE, &table);
         let uniform = data(BufferUsages::UNIFORM, &params);

@@ -18,6 +18,10 @@ Each position choice emits the same word as a dense Fisher–Yates swap with the
 
 The [in-place maps](../../rust/circuits/archive/maps.rs) use disjoint assignments of the untouched indices. Each row reads every input before writing. At 32 qubits, sum all four assignments to the two cut edges. The smaller trees preserve the reference reduction order at 12 and 16 qubits because even the low bits affect replacement sampling.
 
+At 32 qubits a ZZ phase can be written as a sum over a link bit h of δ(a,h) phase(h,b). Symmetry also permits δ(b,h) phase(h,a). Links 205, 277, 340 and 358 use the second orientation to expose more expensive diagonal blocks. If the copied wire and its link are on opposite sides of a map, their bits must agree. Keep the bit in its original state slot and select the 00 or 11 coefficient block by row. Discarding 01 and 10 removes only structural zeros. This halves the matrix work on 22 of 50 maps, reducing the four-slice total per score from 6,705,250,304 to 5,086,248,960 complex multiply-adds. The nominal map input and output volume remains 10,131,898,368 bytes. Actual memory traffic depends on the processor and cache.
+
+Metal shares the 32 inputs of the 128-output expansion within one workgroup. Each lane writes one output after a barrier. CPU vectors run across consecutive rows within one block when possible. The x86 backend checks SIMD features at runtime.
+
 The sorted permutation entries map outstanding positions to displaced words. Missing positions map to themselves. Removing front and chosen entries and inserting the former front at the chosen position adds at most one entry per step. The cursor consumes entries in ascending order during the tail.
 
 ## Termination
