@@ -8,4 +8,4 @@ For a new or revised solver, link the completed [algorithm template](https://git
 - [ ] Frozen benchmark, independent control, hardware scope and failure cases
 - [ ] Profile, factorization, reuse, stopping rule and memory limits
 - [ ] Paired quality, timing and peak memory results with regressions disclosed
-- [ ] Installed wheel, API, CLI and agent checks
+- [ ] Standalone executable, API, CLI and agent checks

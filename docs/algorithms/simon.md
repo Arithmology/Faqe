@@ -14,11 +14,11 @@ Lower bits below the least significant set position of s stay unchanged. Higher 
 
 ## Termination
 
-A single word uses a fixed sequence of bit operations. The binding handles at most 512 draws at a time and the caller reduces the outstanding shot count on every batch.
+A single word uses a fixed sequence of bit operations. The caller consumes one variate per shot, at most 4,096 through the API or 8,200 in the archive.
 
 ## Storage
 
-The word kernel uses u32 scalars. Each batch passes at most 4,096 bytes of random variates through the binding. The validation set, generator, decoder and returned shots are separate.
+The word kernel uses u32 scalars. Variates stream directly from PCG64. The validation set, generator, decoder and returned shots are separate.
 
 ## Evidence
 

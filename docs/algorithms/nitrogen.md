@@ -2,7 +2,7 @@
 
 ## Inputs
 
-Sixteen orbitals with five occupied orbitals per spin. The caller supplies 16 orbital energies and the 11 × 5 × 11 × 5 virtual/occupied integral block in binary64. The [kernel](../../src/faqe/native/kernels/nitrogen.rs) validates dimensions and a limit of 1–606 strings. The public calculation uses 160.
+Sixteen orbitals with five occupied orbitals per spin. The caller supplies 16 orbital energies and the 11 × 5 × 11 × 5 virtual/occupied integral block in binary64. The [kernel](../../src/faqe/native/kernels/nitrogen.rs) validates dimensions and a limit of 1–606 strings. The archived calculation uses 160. Fresh calculations use 208.
 
 ## Guarantees
 
@@ -10,7 +10,7 @@ Take the reference, the 55 singles and then the highest-ranked doubles up to the
 
     |(ai|bj) − (bi|aj)| / (0.01 + |εᵢ + εⱼ − εₐ − εᵦ|).
 
-Larger determinant labels win exact ties. The result is sorted by label and has five occupied orbitals per string. PySCF solves the resulting 160² product space and checks convergence.
+Larger determinant labels win exact ties. The result is sorted by label and has five occupied orbitals per string. A sparse Davidson solver checks the selected-space residual against 2 × 10⁻⁸. See the [standalone audit](../STANDALONE.md) for orbital conventions.
 
 ## Invariant
 
@@ -18,7 +18,7 @@ Strictly ordered pairs remove two distinct occupied bits and add two distinct vi
 
 ## Termination
 
-There are exactly 10 occupied pairs and 55 virtual pairs, yielding 550 scores. The two in-place sorts operate on at most 550 and 606 entries respectively. The external eigensolver retains its 140-cycle limit.
+There are exactly 10 occupied pairs and 55 virtual pairs, yielding 550 scores. The two in-place sorts operate on at most 550 and 606 entries respectively. The native eigensolver stops after at most 180 iterations, with 22 vectors per restart. Fresh RHF stops after at most 96 iterations.
 
 ## Storage
 
@@ -26,4 +26,4 @@ There are exactly 10 occupied pairs and 55 virtual pairs, yielding 550 scores. T
 
 ## Evidence
 
-[Proof and oracle](../../verification/contracts/nitrogen.rs) prove particle conservation and domain rejection for all excitation indices. An independent enumeration checks tie order. The paired replay compares all selected strings on 24 archived bond lengths. Run `faqe benchmark nitrogen` for the energy comparison. Kani does not verify PySCF or the floating-point ranking.
+[Proof and oracle](../../verification/contracts/nitrogen.rs) prove particle conservation and domain rejection for all excitation indices. An independent enumeration checks tie order. The paired release audit compares energies on 24 archived bond lengths. Run `faqe benchmark nitrogen` for the energy comparison. Kani excludes integral generation, orbital optimization, ranking accuracy and the eigensolver.

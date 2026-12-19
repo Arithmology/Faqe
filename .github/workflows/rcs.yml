@@ -19,7 +19,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: python -m pip install .
+      - uses: actions/checkout@v4
+        with:
+          ref: d010f2b2434515736edf937c1d6b72874dc4480c
+          path: reference
+          persist-credentials: false
+      - run: python -m pip install ./reference
       - run: python verification/rcs_scores.py scores ${{ matrix.circuit }}
       - uses: actions/upload-artifact@v4
         if: always()

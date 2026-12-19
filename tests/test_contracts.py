@@ -1,26 +1,24 @@
 """Every new catalog entry ships a specification, a Rust kernel and its checks."""
 
+import json
 import subprocess
 from pathlib import Path
 
 import pytest
 
-from faqe import native
-from faqe.benchmarks import TASKS
-
 ROOT = Path(__file__).resolve().parents[1]
-KERNELS = Path(native.__file__).parent / "kernels"
+KERNELS = ROOT / "src/faqe/native/kernels"
 CONTRACTS = ROOT / "verification/contracts"
 SPECS = ROOT / "docs/algorithms"
 
-REQUIRED = set(TASKS)
+REQUIRED = set(json.loads((ROOT / "rust/catalog.json").read_text())["examples"])
 
 
 def test_inventory(tmp_path):
     for directory, suffix in ((SPECS, "md"), (KERNELS, "rs"), (CONTRACTS, "rs")):
         assert {file.stem for file in directory.glob(f"*.{suffix}")} == REQUIRED
 
-    # Ask rustc which kernels the installed backends actually import.
+    # Ask rustc which kernels the production backends actually import.
     modules = set()
     for entry in KERNELS.parent.glob("*.rs"):
         subprocess.run(
@@ -57,9 +55,7 @@ def test_contract(task, tmp_path):
         assert sections.get(name, "").strip(), f"{task} needs a {name} section"
 
     kernel = KERNELS / f"{task}.rs"
-    source = ROOT / "src/faqe/native/kernels" / kernel.name
-    assert kernel.read_bytes() == source.read_bytes()
-    assert "#![forbid(unsafe_code)]" in source.read_text()
+    assert "#![forbid(unsafe_code)]" in kernel.read_text()
     harness = CONTRACTS / kernel.name
     rust = harness.read_text()
     assert "#![no_std]" in rust

@@ -1,230 +1,199 @@
 #![forbid(unsafe_code)]
-
-// All Python object creation and storage ownership stays at this boundary.
+mod benchmark;
+pub mod chemistry;
+mod circuits;
+mod discovery;
 #[path = "../src/faqe/native/kernels.rs"]
 mod kernels;
+#[allow(dead_code)]
+#[path = "../src/faqe/native/mis.rs"]
+mod lattice;
+mod optimization;
+mod random;
+mod server;
+pub use benchmark::benchmark;
+pub use server::serve;
 
-use pyo3::exceptions::{PyIndexError, PyValueError};
-use pyo3::prelude::*;
-use pyo3::types::{PyBytes, PyList};
+use anyhow::{ensure, Context, Result};
+use serde::Deserialize;
+use serde_json::{json, Value};
 
-fn invalid() -> PyErr {
-    PyValueError::new_err("Invalid kernel input")
+pub const TASKS: [&str; 11] = [
+    "maxcut",
+    "independent_set",
+    "knapsack",
+    "spin",
+    "nitrogen",
+    "rcs",
+    "backtracking",
+    "polynomial_learning",
+    "simon",
+    "amplitude_estimation",
+    "group_testing",
+];
+
+pub fn catalog() -> Value {
+    serde_json::from_str(include_str!("catalog.json")).expect("embedded FAQE catalog")
 }
-
-#[pyfunction]
-fn polynomial_learning<'py>(
-    py: Python<'py>,
-    data: &[u8],
-    degree: u32,
-) -> PyResult<Bound<'py, PyList>> {
-    if data.len() > 4096 {
-        return Err(invalid());
-    }
-    let terms = PyList::empty(py);
-    // Let Python account for exactly one byte of scratch per truth-table row.
-    PyBytes::new_with(py, data.len(), |row| {
-        row.copy_from_slice(data);
-        if !kernels::polynomial_learning::transform(row) {
-            return Err(invalid());
-        }
-        for (i, &v) in row.iter().enumerate() {
-            if v == 0 {
-                continue;
-            }
-            if v != 1 || i.count_ones() > degree {
-                return Err(PyValueError::new_err(
-                    "Function exceeds the requested degree",
-                ));
-            }
-            terms.append(i)?;
-        }
-        Ok(())
-    })?;
-    Ok(terms)
-}
-
-#[pyfunction]
-fn group_testing(data: &[u8]) -> PyResult<u16> {
-    kernels::group_testing::mask(data).ok_or_else(|| PyValueError::new_err("Not a pooled OR table"))
-}
-
-#[pyfunction]
-fn or_draw(active: u16, u: f64) -> u16 {
-    kernels::group_testing::draw(active, u)
-}
-
-#[pyfunction]
-fn simon<'py>(
-    py: Python<'py>,
-    draws: &[u8],
-    size: u32,
-    period: u32,
-) -> PyResult<Bound<'py, PyList>> {
-    if draws.len() % 8 != 0 || draws.len() > 4096 || size > 4096 {
-        return Err(invalid());
-    }
-    PyList::new(
-        py,
-        draws.chunks_exact(8).map(|d| {
-            let mut bytes = [0; 8];
-            bytes.copy_from_slice(d);
-            let rank = (f64::from_ne_bytes(bytes) * size as f64) as u32;
-            kernels::simon::word(rank, period)
-        }),
+pub fn example(task: &str) -> Result<Value> {
+    let mut data = catalog();
+    solve(
+        data["examples"]
+            .get_mut(task)
+            .context("unknown task")?
+            .take(),
     )
 }
 
-#[pyfunction]
-fn amplitude_estimation<'py>(
-    py: Python<'py>,
-    n: usize,
-    t: f64,
-    offset: f64,
-) -> PyResult<(Bound<'py, PyList>, Bound<'py, PyList>)> {
-    if !(2..=4096).contains(&n) || !n.is_power_of_two() {
-        return Err(invalid());
-    }
-    let step = std::f64::consts::PI / n as f64;
-    let numerator = (std::f64::consts::PI * offset).sin() / n as f64;
-    let values = PyList::new(
-        py,
-        (0..n / 2 + 1).map(|k| {
-            let a = (step * k as f64).sin();
-            a * a
-        }),
-    )?;
-    let mass = PyList::new(
-        py,
-        (0..n / 2 + 1).map(|k| {
-            if offset.abs() < 1e-14 {
-                if k == t.round() as usize {
-                    1.
-                } else {
-                    0.
-                }
-            } else {
-                kernels::amplitude_estimation::mass(k, n, t, numerator, f64::sin)
-            }
-        }),
-    )?;
-    Ok((values, mass))
+// Integer fields use deserialization checks before the task-specific limits.
+// Defaults are those of the frozen request schema, including the RNG seeds.
+macro_rules! defaults {
+    ($($name:ident:$ty:ty=$v:expr),*) => { $(fn $name()->$ty{$v})* };
 }
+defaults!(cut_shots:usize=4096,pack_shots:usize=1000,spin_size:usize=32,bond:f64=1.1,family:String="custom".into(),shots:usize=100,cells:usize=65536,walk_bits:u32=6,degree:usize=2,simon_shots:usize=32,phase_bits:u32=5,pool_shots:usize=16);
 
-#[pyfunction]
-fn backtracking<'py>(
-    py: Python<'py>,
-    left: &[u8],
-    right: &[u8],
-    weight: u32,
-) -> PyResult<Bound<'py, PyBytes>> {
-    PyBytes::new_with(py, left.len(), |out| {
-        if !kernels::backtracking::response(left, right, weight, out) {
-            return Err(invalid());
+#[derive(Deserialize)]
+#[serde(tag = "task", rename_all = "snake_case", deny_unknown_fields)]
+enum Request {
+    #[serde(rename = "maxcut")]
+    MaxCut {
+        n: usize,
+        edges: Vec<optimization::Edge>,
+        #[serde(default = "cut_shots")]
+        shots: usize,
+        #[serde(default)]
+        seed: u64,
+    },
+    IndependentSet {
+        n: usize,
+        edges: Vec<(usize, usize)>,
+        #[serde(default)]
+        seed: u64,
+    },
+    Knapsack {
+        values: Vec<u64>,
+        weights: Vec<Vec<u64>>,
+        capacity: Vec<u64>,
+        #[serde(default = "pack_shots")]
+        shots: usize,
+        #[serde(default)]
+        seed: u64,
+    },
+    Spin {
+        #[serde(default = "spin_size")]
+        n: usize,
+        times: Vec<f64>,
+    },
+    Nitrogen {
+        #[serde(default = "bond")]
+        bond_angstrom: f64,
+    },
+    Rcs {
+        n: usize,
+        #[serde(default = "family")]
+        family: String,
+        #[serde(default)]
+        gates: Vec<circuits::Gate>,
+        #[serde(default = "shots")]
+        shots: usize,
+        #[serde(default)]
+        seed: u64,
+        #[serde(default = "cells")]
+        cells: usize,
+    },
+    Backtracking {
+        n: usize,
+        clauses: Vec<Vec<i64>>,
+        #[serde(default = "walk_bits")]
+        bits: u32,
+    },
+    PolynomialLearning {
+        table: Vec<u8>,
+        #[serde(default = "degree")]
+        degree: usize,
+    },
+    Simon {
+        table: Vec<u32>,
+        #[serde(default = "simon_shots")]
+        shots: usize,
+        #[serde(default)]
+        seed: u64,
+    },
+    AmplitudeEstimation {
+        amplitudes: Vec<f64>,
+        good: Vec<usize>,
+        #[serde(default = "phase_bits")]
+        bits: u32,
+    },
+    GroupTesting {
+        table: Vec<u8>,
+        #[serde(default = "pool_shots")]
+        shots: usize,
+        #[serde(default)]
+        seed: u64,
+    },
+}
+pub fn solve(input: Value) -> Result<Value> {
+    let task = input["task"].as_str().context("missing task")?.to_owned();
+    let req: Request = serde_json::from_value(input)?;
+    let checked = |k: usize| -> Result<usize> {
+        ensure!((1..=4096).contains(&k), "invalid shot count");
+        Ok(k)
+    };
+    let mut out = match req {
+        Request::MaxCut {
+            n,
+            edges,
+            shots,
+            seed,
+        } => optimization::cut(n, &edges, seed, checked(shots)?)?,
+        Request::IndependentSet { n, edges, seed } => optimization::independent(n, &edges, seed)?,
+        Request::Knapsack {
+            values,
+            weights,
+            capacity,
+            shots,
+            seed,
+        } => {
+            let p = optimization::Pack::new(&values, &weights, &capacity)?;
+            p.metrics(&p.sample(seed, checked(shots)?, false))?
         }
-        Ok(())
-    })
-}
-
-#[pyfunction]
-fn knapsack<'py>(
-    py: Python<'py>,
-    proposal: &[u8],
-    costs: &[u8],
-    capacity: Vec<u64>,
-    order: Vec<usize>,
-) -> PyResult<Bound<'py, PyBytes>> {
-    PyBytes::new_with(py, proposal.len(), |out| {
-        if !kernels::knapsack::repair(proposal, costs, &capacity, &order, out) {
-            return Err(invalid());
+        Request::Spin { n, times } => {
+            ensure!(
+                !times.is_empty()
+                    && times.len() <= 4096
+                    && times.iter().all(|t| (0.0..=1e6).contains(t)),
+                "invalid times"
+            );
+            let mut y = vec![0.; times.len()];
+            ensure!(
+                kernels::spin::simulation(n, &times, &mut y, f64::sin_cos, f64::sqrt),
+                "expected even spin count in 2..256"
+            );
+            json!({"times":times,"magnetization":y})
         }
-        Ok(())
-    })
-}
-
-#[pyfunction]
-fn spin(n: usize, times: Vec<f64>) -> PyResult<Vec<f64>> {
-    let mut out = vec![0.; times.len()];
-    if !kernels::spin::simulation(n, &times, &mut out, f64::sin_cos, f64::sqrt) {
-        return Err(invalid());
-    }
+        Request::Nitrogen { bond_angstrom } => {
+            json!({"bond_angstrom":bond_angstrom,"orbitals":"fresh RHF","energy_hartree":chemistry::fresh(bond_angstrom)?,"configurations":chemistry::FRESH.pow(2)})
+        }
+        Request::Rcs {
+            n,
+            family,
+            gates,
+            shots,
+            seed,
+            cells,
+        } => circuits::solve(n, &family, &gates, checked(shots)?, seed, cells)?,
+        Request::Backtracking { n, clauses, bits } => discovery::backtracking(n, &clauses, bits)?,
+        Request::PolynomialLearning { table, degree } => discovery::polynomial(table, degree)?,
+        Request::Simon { table, shots, seed } => discovery::simon(&table, checked(shots)?, seed)?,
+        Request::AmplitudeEstimation {
+            amplitudes,
+            good,
+            bits,
+        } => discovery::amplitude(&amplitudes, &good, bits)?,
+        Request::GroupTesting { table, shots, seed } => discovery::group(&table, shots, seed)?,
+    };
+    out["task"] = json!(task);
+    out["mode"] = json!("solve");
     Ok(out)
-}
-
-#[pyfunction]
-fn nitrogen(eps: Vec<f64>, eri: &[u8], limit: usize) -> PyResult<Vec<u16>> {
-    if limit > 606 {
-        return Err(invalid());
-    }
-    let mut out = vec![0; limit];
-    if !kernels::nitrogen::select(&eps, eri, &mut out) {
-        return Err(invalid());
-    }
-    Ok(out)
-}
-
-#[pyclass(module = "faqe._kernels")]
-struct Remaining {
-    rows: Box<[u64]>,
-    size: u64,
-    #[pyo3(get)]
-    i: u64,
-    #[pyo3(get)]
-    peak: usize,
-    used: usize,
-    cursor: usize,
-}
-
-#[pymethods]
-impl Remaining {
-    #[new]
-    fn new(size: u64, budget: usize) -> PyResult<Self> {
-        if size > 1 << 32 || budget as u64 > size {
-            return Err(invalid());
-        }
-        Ok(Self {
-            rows: vec![0; budget].into_boxed_slice(),
-            size,
-            i: 0,
-            peak: 0,
-            used: 0,
-            cursor: 0,
-        })
-    }
-    fn choose(&mut self, pos: u32) -> PyResult<u32> {
-        if self.i >= self.rows.len() as u64 || pos as u64 >= self.size {
-            return Err(PyIndexError::new_err("Invalid shuffle position"));
-        }
-        let result = kernels::rcs::choose(&mut self.rows, &mut self.used, self.i as u32, pos)
-            .ok_or_else(invalid)?;
-        self.i += 1;
-        self.peak = self.peak.max(self.used);
-        Ok(result)
-    }
-    fn __iter__(slf: PyRef<'_, Self>) -> PyRef<'_, Self> {
-        slf
-    }
-    fn __next__(&mut self) -> Option<u32> {
-        if self.i == self.size {
-            return None;
-        }
-        let result = kernels::rcs::suffix(&self.rows[..self.used], &mut self.cursor, self.i as u32);
-        self.i += 1;
-        Some(result)
-    }
-}
-
-#[pymodule]
-fn _kernels(m: &Bound<'_, PyModule>) -> PyResult<()> {
-    m.add_class::<Remaining>()?;
-    m.add_function(wrap_pyfunction!(polynomial_learning, m)?)?;
-    m.add_function(wrap_pyfunction!(group_testing, m)?)?;
-    m.add_function(wrap_pyfunction!(or_draw, m)?)?;
-    m.add_function(wrap_pyfunction!(simon, m)?)?;
-    m.add_function(wrap_pyfunction!(amplitude_estimation, m)?)?;
-    m.add_function(wrap_pyfunction!(backtracking, m)?)?;
-    m.add_function(wrap_pyfunction!(knapsack, m)?)?;
-    m.add_function(wrap_pyfunction!(spin, m)?)?;
-    m.add_function(wrap_pyfunction!(nitrogen, m)?)?;
-    Ok(())
 }

@@ -18,8 +18,8 @@ At most B swaps precede the suffix. Each binary search halves its interval. Each
 
 ## Storage
 
-The binding owns one fixed array of B packed u64 entries (8B bytes). The kernel borrows that array and uses scalar state. The sampler also accounts for output arrays, flags and RNGs. The separate tensor schedules retain their existing budgets.
+The numerical sampler owns one fixed array of B packed u64 entries (8B bytes). The kernel borrows that array and uses scalar state. The sampler also accounts for output arrays, flags and RNGs. The separate tensor schedules retain their existing budgets.
 
 ## Evidence
 
-[Proof and oracle](../../verification/contracts/rcs.rs) compare with a dense shuffle for all choices and prefix lengths on four words in Kani and seven words in executable tests. The release comparison checks all score requests, ordered draws and counters on 60 archived circuits at 12–32 qubits. Run `faqe benchmark rcs` for fresh contractions. This contract covers the numerical sampler's permutation, excluding contractions and the separate exact circuit compiler.
+[Proof and oracle](../../verification/contracts/rcs.rs) compare with a dense shuffle for all choices and prefix lengths on four words in Kani and seven words in executable tests. The release comparison checks all score requests, ordered draws and selected scores on 60 archived circuits at 12–32 qubits. Run `faqe benchmark rcs` for the [score replay](../STANDALONE.md). This contract covers the numerical sampler's permutation, excluding contractions and the separate exact circuit compiler.

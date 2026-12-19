@@ -1,7 +1,7 @@
 #![forbid(unsafe_code)]
 
 #[path = "kernels/maxcut.rs"]
-mod maxcut;
+pub(crate) mod maxcut;
 
 // One 64-bit word per vertex. Bit k is the spin in candidate k.
 use std::io::{self, Read, Write};
@@ -268,23 +268,15 @@ fn check(n: usize, edges: &[Edge], out: &ResultSet) {
         .sum();
     assert!((cut - out.best).abs() < 1e-8);
 }
-fn solve(
+fn fill(
     n: usize,
     edges: &[Edge],
-    seed: u64,
+    mut rng: &mut Rng,
     budget: usize,
     method: &str,
-    search: bool,
-) -> (ResultSet, u128, Option<(ResultSet, u128)>) {
-    let start = Instant::now();
-    let mut rng = Rng(seed);
+    bits: &mut [u64],
+) {
     let batches = (budget + 63) / 64;
-    let empty = || ResultSet {
-        bits: vec![0; n * batches],
-        best: f64::NEG_INFINITY,
-        idx: 0,
-    };
-    let mut raw = empty();
     let mut order = vec![];
     let mut ties = vec![];
     if method != "random" {
@@ -304,7 +296,7 @@ fn solve(
     }
     let mut gates = vec![];
     for b in 0..batches {
-        let x = &mut raw.bits[b * n..(b + 1) * n];
+        let x = &mut bits[b * n..(b + 1) * n];
         if method == "random" {
             x.iter_mut().for_each(|u| *u = rng.next());
         } else if method == "tree" && !ties.is_empty() {
@@ -334,6 +326,45 @@ fn solve(
             sample(&gates, x, &mut rng);
         }
     }
+}
+#[allow(dead_code)]
+pub(crate) fn proposals(
+    n: usize,
+    edges: &[(usize, usize, f64)],
+    seed: u64,
+    shots: usize,
+    random: bool,
+) -> Vec<u64> {
+    let graph: Vec<_> = edges.iter().map(|&(u, v, w)| Edge { u, v, w }).collect();
+    let mut bits = vec![0; n * ((shots + 63) / 64)];
+    fill(
+        n,
+        &graph,
+        &mut Rng(seed),
+        shots,
+        if random { "random" } else { "parity" },
+        &mut bits,
+    );
+    bits
+}
+fn solve(
+    n: usize,
+    edges: &[Edge],
+    seed: u64,
+    budget: usize,
+    method: &str,
+    search: bool,
+) -> (ResultSet, u128, Option<(ResultSet, u128)>) {
+    let start = Instant::now();
+    let mut rng = Rng(seed);
+    let batches = (budget + 63) / 64;
+    let empty = || ResultSet {
+        bits: vec![0; n * batches],
+        best: f64::NEG_INFINITY,
+        idx: 0,
+    };
+    let mut raw = empty();
+    fill(n, edges, &mut rng, budget, method, &mut raw.bits);
     for b in 0..batches {
         let active = maxcut::active(budget - 64 * b);
         let x = &raw.bits[n * b..n * (b + 1)];
@@ -368,8 +399,9 @@ fn solve(
 #[allow(dead_code)]
 pub(crate) fn draw(n: usize, edges: &[(usize, usize)], seed: u64) -> Vec<bool> {
     let e: Vec<_> = edges.iter().map(|&(u, v)| Edge { u, v, w: 1. }).collect();
-    let (raw, _, _) = solve(n, &e, seed, 1, "parity", false);
-    raw.bits.iter().map(|b| b & 1 != 0).collect()
+    let mut raw = vec![0; n];
+    fill(n, &e, &mut Rng(seed), 1, "parity", &mut raw);
+    raw.iter().map(|b| b & 1 != 0).collect()
 }
 // Input contains the graph only, followed by method/seed/budget/refine commands.
 // Emit timing and best score, then the packed candidate matrix in little-endian order.
