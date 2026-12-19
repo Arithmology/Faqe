@@ -81,9 +81,12 @@ def prepare(task):
 
 
 def process(cmd):
-    # A fresh child and a file sink avoid a pipe reader or Python parent
-    # allocations in the time and peak resident set of either executable.
-    with tempfile.TemporaryFile() as output:
+    # On Linux wait4 includes the Python parent's resident pages inherited
+    # before exec. GNU time spawns the measured command from a small process
+    # and reports that child's peak instead. Keep wait4's precise CPU times.
+    with tempfile.TemporaryFile() as output, tempfile.NamedTemporaryFile() as rss:
+        if sys.platform == "linux":
+            cmd = ["/usr/bin/time", "-o", rss.name, "-f", "%M", "--", *cmd]
         start = time.perf_counter()
         pid = os.posix_spawn(
             str(cmd[0]),
@@ -94,12 +97,14 @@ def process(cmd):
         _, status, usage = os.wait4(pid, 0)
         elapsed = time.perf_counter() - start
         assert status == 0, (cmd, status)
+        peak = int(rss.read()) * 1024 if sys.platform == "linux" else usage.ru_maxrss
+        assert peak > 0, (cmd, peak)
         output.seek(0)
         out = json.load(output)
     return out, dict(
         wall=elapsed,
         cpu=usage.ru_utime + usage.ru_stime,
-        peak_rss=usage.ru_maxrss * (1 if sys.platform == "darwin" else 1024),
+        peak_rss=peak,
     )
 
 

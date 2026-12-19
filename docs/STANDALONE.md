@@ -4,7 +4,7 @@
 
 ## Reproduce
 
-From the repository root with Rust, Git and Python 3.11–3.13 available, run the following in a fresh virtual environment. The full audit downloads the [pinned archives](../src/faqe/data/NOTICE.md) and can take tens of minutes.
+From the repository root with Rust, Git and Python 3.11–3.13 available, run the following in a fresh virtual environment. Linux also requires GNU time at `/usr/bin/time`. The full audit downloads the [pinned archives](../src/faqe/data/NOTICE.md) and can take tens of minutes.
 
 ```sh
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
@@ -18,7 +18,7 @@ python verification/standalone.py --audit
 python verification/standalone.py
 ```
 
-The [runner](../verification/standalone.py) measures five randomized pairs of separate processes for each of the eleven benchmarks and a fresh nitrogen example. The comparison includes startup, input preparation, scoring, output and any compilation performed by the old CLI. Downloads are staged before measurement. The process measurements include user and system CPU time, elapsed time and the peak resident set reported by wait4. The peak is the highest reported process footprint, not the sum of simultaneous child processes. Linux values are converted from KiB to bytes. A higher median CPU time, elapsed time or peak RSS fails CI. Raw samples are retained in standalone.json. These ratios characterize the shipped commands and cannot be attributed solely to the kernels.
+The [runner](../verification/standalone.py) measures five randomized pairs of separate processes for each of the eleven benchmarks and a fresh nitrogen example. The comparison includes startup, input preparation, scoring, output and any compilation performed by the old CLI. Downloads are staged before measurement. The process measurements include user and system CPU time, elapsed time and peak resident memory. macOS reports peak bytes via wait4. On Linux, launching directly from the Python verifier can carry its pre-exec memory footprint into the reported peak. GNU time launches each command from a small process and reports its peak in KiB, converted to bytes. Both Linux timings include this wrapper. The peak is the highest reported process footprint and excludes the sum of simultaneous child processes. A higher median CPU time, elapsed time or peak RSS fails CI. Raw samples are retained in standalone.json. These ratios characterize the shipped commands and cannot be attributed solely to the kernels.
 
 The reference loads some discovery hardware observations from upstream files. The Rust distribution uses the same generated inputs and measured aggregates, exported by [inputs.py](../verification/inputs.py). This reduces data preparation cost. The export contains no FAQE predictions. The Rust benchmark computes its local scores on every invocation. The frozen verifier independently recomputes comparison values. To regenerate discovery inputs and the schema, run `python verification/inputs.py` with that verifier installed.
 

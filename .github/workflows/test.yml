@@ -97,7 +97,11 @@ jobs:
           name: answers-${{ matrix.os }}
           path: answers*.json
       - name: Compare eleven benchmarks and fresh chemistry in paired processes
-        run: python verification/standalone.py
+        run: |
+          if [[ "$RUNNER_OS" == Linux && ! -x /usr/bin/time ]]; then
+            sudo apt-get update && sudo apt-get install -y time
+          fi
+          python verification/standalone.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
