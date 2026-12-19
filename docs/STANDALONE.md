@@ -12,13 +12,15 @@ base=$(mktemp -d)
 git archive d010f2b2434515736edf937c1d6b72874dc4480c | tar -xf - -C "$base"
 python -m pip install "$base[agent,test]"
 cargo build --release --locked
+cargo build --release --locked --example rcs-audit
 cargo test --release --locked
 python -m pytest -q
+python verification/fresh.py --quick
 python verification/standalone.py --audit
 python verification/standalone.py
 ```
 
-The [runner](../verification/standalone.py) measures five randomized pairs of separate processes for each of the eleven benchmarks and a fresh nitrogen example. The comparison includes startup, input preparation, scoring, output and any compilation performed by the old CLI. Downloads are staged before measurement. The process measurements include user and system CPU time, elapsed time and peak resident memory. macOS reports peak bytes via wait4. On Linux, launching directly from the Python verifier can carry its pre-exec memory footprint into the reported peak. GNU time launches each command from a small process and reports its peak in KiB, converted to bytes. Both Linux timings include this wrapper. The peak is the highest reported process footprint and excludes the sum of simultaneous child processes. A higher median CPU time, elapsed time or peak RSS fails CI. Raw samples are retained in standalone.json. These ratios characterize the shipped commands and cannot be attributed solely to the kernels.
+The [runner](../verification/standalone.py) measures five randomized pairs of separate processes for each of the eleven benchmarks and a fresh nitrogen example. The RCS entry isolates the sampler using identical score inputs in the verification executable. See below for the separate full contraction test. The comparison includes startup, input preparation, scoring, output and any compilation performed by the old CLI. Downloads are staged before measurement. The process measurements include user and system CPU time, elapsed time and peak resident memory. macOS reports peak bytes via wait4. On Linux, launching directly from the Python verifier can carry its pre-exec memory footprint into the reported peak. GNU time launches each command from a small process and reports its peak in KiB, converted to bytes. Both Linux timings include this wrapper. The peak is the highest reported process footprint and excludes the sum of simultaneous child processes. A higher median CPU time, elapsed time or peak RSS fails CI. Raw samples are retained in standalone.json. These ratios characterize the shipped commands and cannot be attributed solely to the kernels.
 
 The reference loads some discovery hardware observations from upstream files. The Rust distribution uses the same generated inputs and measured aggregates, exported by [inputs.py](../verification/inputs.py). This reduces data preparation cost. The export contains no FAQE predictions. The Rust benchmark computes its local scores on every invocation. The frozen verifier independently recomputes comparison values. To regenerate discovery inputs and the schema, run `python verification/inputs.py` with that verifier installed.
 
@@ -35,4 +37,17 @@ The archived N₂ replay keeps the original fixed orbitals and 160 strings per s
 
 Fresh N₂ solves generate 6-31G integrals and run restricted Hartree–Fock. A rotation within a degenerate orbital pair changes a truncated determinant ranking. Use a fixed Cartesian frame for occupied orbitals and diagonal axes for degenerate virtual pairs. Fresh solves use 208 strings per spin (43,264 configurations) instead of 160 (25,600). Compare fresh variational energies at the same bond and basis, and measure this larger case separately. Bitwise equality with PySCF is not expected.
 
-The [RCS protocol](MIGRATION.md#circuit-scores) replays exactly the score callbacks observed on each platform. The benchmark checks each requested word before consuming a score. A standalone solve uses the new circuit compiler and sampler. Exact integer phases, multiplicity sampling and demand-driven tensor contractions retain the declared cell limits. General circuits can still require exponential work. The native archive benchmark reports `score_replay` to distinguish it from a new numerical contraction.
+## Fresh H2 contraction
+
+The production benchmark takes the QASM from the original H2 archives. The published shot strings and probabilities supply only the hardware XEB comparator. The [archived callback streams](MIGRATION.md#circuit-scores) are independent test data. Only the audit executable has a replay mode. Timing a replay measures the sampler alone.
+
+The quick check runs a published probability at each width, checks the CPU fallback on macOS, and completes 100 draws on the first circuit of each width through 20 qubits. For a full audit, run the following after building both targets and installing the frozen reference above. The [manual Linux workflow](../.github/workflows/rcs.yml) distributes the ten circuit indices across runners.
+
+```sh
+for i in 0 1 2 3 4 5 6 7 8 9; do
+  python verification/fresh.py --index "$i" --paired --out fresh || exit 1
+done
+python verification/fresh.py --compare --out fresh
+```
+
+The [verifier](../verification/fresh.py) compares independent processes in randomized order, with the original 100 draws per circuit and the same seeds. For each width, compare the ten paired processes by median elapsed time, CPU time and peak RSS. Peak RSS excludes separately allocated GPU resources. The baseline is the complete 0.2.4 numerical contractor. Each case must reproduce all unique requests and the exact ordered draws from the same platform. The Python sampler also independently consumes the fresh weights. Each weight is checked to 10⁻¹⁰ through 20 qubits and 10⁻⁵ + 5 × 10⁻⁶ |weight| for the single-precision maps at 24–32 qubits. The published probability comparison allows a 10⁻⁸ floor for archive rounding. See the [RCS contract](algorithms/rcs.md) for storage bounds and evidence limits.

@@ -35,6 +35,7 @@ struct Source {
     exp_results: BTreeMap<String, Shots>,
     bitstring_probs: BTreeMap<String, BTreeMap<String, f64>>,
 }
+/// Ten original H2 programs at a single width, plus hardware XEB for reporting.
 pub struct Archive {
     n: usize,
     programs: BTreeMap<String, String>,
@@ -42,9 +43,10 @@ pub struct Archive {
 }
 
 impl Archive {
+    /// Load the checksum-verified 12, 16, 20, 24, 28 or 32-qubit archive.
     pub fn load(n: usize) -> Result<Self> {
         ensure!(
-            (12..=32).contains(&n) && n % 4 == 0,
+            (12..=32).contains(&n) && n.is_multiple_of(4),
             "unsupported RCS width"
         );
         let s: Source =
@@ -71,6 +73,7 @@ impl Archive {
     pub fn circuit(&self, i: usize) -> Result<Circuit> {
         self.compile(i, true)
     }
+    /// Compile one program. Pass false for CPU execution even on a Metal host.
     pub fn compile(&self, i: usize, accelerate: bool) -> Result<Circuit> {
         static PLANS: OnceLock<Vec<Plan>> = OnceLock::new();
         let p = &PLANS
@@ -82,7 +85,9 @@ impl Archive {
             .context("unknown circuit")?;
         let net = Network::new(self.n, qasm, p)?;
         let wide = if self.n >= 24 {
-            Some(Wide::new(Layout::new(&net.axes, self.n)?, accelerate)?)
+            let mut executor = Wide::new(Layout::new(&net.axes, self.n)?, accelerate)?;
+            net.constants(&executor.layout, &mut executor.buf);
+            Some(executor)
         } else {
             None
         };
@@ -92,6 +97,8 @@ impl Archive {
             wide,
         })
     }
+    /// Draw 100 samples with the published benchmark seed. The observer sees
+    /// every requested word and its freshly contracted, uncapped weight.
     pub fn run(&self, i: usize, mut observe: impl FnMut(u32, f64)) -> Result<Value> {
         let start = Instant::now();
         let n = self.n;
@@ -147,6 +154,7 @@ impl Wide {
         })
     }
 }
+/// Reusable contraction with caches scoped to one program.
 pub struct Circuit {
     n: usize,
     net: Network,
@@ -164,10 +172,11 @@ impl Circuit {
             "tree"
         }
     }
+    /// Return 2^n times the Born probability of this classical output.
     pub fn score(&mut self, word: u32) -> Result<f64> {
         ensure!((word as u64) < (1u64 << self.n), "word outside circuit");
         let z = if let Some(w) = &mut self.wide {
-            w.layout.pack(&self.net.factors(word), &mut w.buf);
+            self.net.factors(word, &w.layout, &mut w.buf);
             #[cfg(target_os = "macos")]
             let z = if let Some(dev) = &w.gpu {
                 dev.run(&w.layout, &w.buf)?
@@ -180,7 +189,13 @@ impl Circuit {
         } else {
             self.net.small(word)
         };
-        let p = z.norm_sqr() * (1u64 << self.n) as f64;
+        let p = (if self.n <= 16 {
+            // Preserve the reference pow(hypot(re, im), 2) rounding. An
+            // optimized square changes the integer replacement sampler.
+            z.norm().powf(std::hint::black_box(2.0))
+        } else {
+            z.norm_sqr()
+        }) * (1u64 << self.n) as f64;
         ensure!(p.is_finite(), "nonfinite probability");
         Ok(p)
     }

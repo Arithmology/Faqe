@@ -1,5 +1,5 @@
 //! QASM to rank-three wire tensors. Axis zero is the low bit of each index.
-use super::{Plan, C};
+use super::{Layout, Pair, Plan, C};
 use anyhow::{bail, ensure, Context, Result};
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -27,15 +27,42 @@ struct Join {
     left: Vec<usize>,
     right: Vec<usize>,
     shared: Vec<(usize, usize)>,
+    ordered: bool,
 }
+struct OrderedJoin<'a> {
+    join: &'a Join,
+    x: &'a [C],
+    y: &'a [C],
+    out: &'a mut Vec<C>,
+}
+
+// Inlining inside the runtime dispatch lets the compiler vectorize the
+// fused reductions without requiring FMA on every supported machine.
+impl pulp::WithSimd for OrderedJoin<'_> {
+    type Output = ();
+    #[inline(always)]
+    fn with_simd<S: pulp::Simd>(self, _simd: S) {
+        let Self { join, x, y, out } = self;
+        match join.left.len() {
+            1 => join.tile::<1>(x, y, out),
+            2 => join.tile::<2>(x, y, out),
+            4 => join.tile::<4>(x, y, out),
+            _ => join.tile::<8>(x, y, out),
+        }
+    }
+}
+
 impl Join {
-    fn new(a: usize, b: usize, nodes: &[Node]) -> (Self, Vec<usize>) {
+    fn new(a: usize, b: usize, nodes: &[Node], ordered: bool) -> (Self, Vec<usize>) {
         let x = &nodes[a].axes;
         let y = &nodes[b].axes;
-        let (both, mut out): (Vec<_>, Vec<_>) = x.iter().copied().partition(|k| y.contains(k));
+        let (mut both, mut out): (Vec<_>, Vec<_>) = x.iter().copied().partition(|k| y.contains(k));
         let extra: Vec<_> = y.iter().copied().filter(|k| !x.contains(k)).collect();
         let left = offsets(x, &out);
         let right = offsets(y, &extra);
+        if ordered {
+            both.sort_unstable_by(|a, b| b.cmp(a));
+        }
         let shared = offsets(x, &both)
             .into_iter()
             .zip(offsets(y, &both))
@@ -48,18 +75,96 @@ impl Join {
                 left,
                 right,
                 shared,
+                ordered,
             },
             out,
         )
+    }
+    // Keep four independent partial sums in the order used by the small
+    // complex GEMMs. Tile only across outputs so vectorization cannot change
+    // the reduction order of any one coefficient.
+    #[inline(always)]
+    fn tile<const W: usize>(&self, x: &[C], y: &[C], v: &mut Vec<C>) {
+        let mut rows = Vec::with_capacity(self.left.len() / W * self.shared.len());
+        for tile in self.left.as_chunks::<W>().0 {
+            for &(s, _) in &self.shared {
+                let a: [C; W] = std::array::from_fn(|i| x[tile[i] + s]);
+                rows.push(a);
+            }
+        }
+        for &j in &self.right {
+            for block in rows.chunks_exact(self.shared.len()) {
+                let mut z = [[0f64; W]; 4];
+                for (a, &(_, t)) in block.iter().zip(&self.shared) {
+                    let b = y[j + t];
+                    for i in 0..W {
+                        z[0][i] = a[i].re.mul_add(b.re, z[0][i]);
+                        z[1][i] = a[i].im.mul_add(b.im, z[1][i]);
+                        z[2][i] = a[i].re.mul_add(b.im, z[2][i]);
+                        z[3][i] = a[i].im.mul_add(b.re, z[3][i]);
+                    }
+                }
+                let row: [C; W] =
+                    std::array::from_fn(|i| C::new(z[0][i] - z[1][i], z[2][i] + z[3][i]));
+                v.extend(row);
+            }
+        }
     }
     fn eval(&self, x: &[C], y: &[C]) -> Data {
         let mut v = Vec::with_capacity(self.left.len() * self.right.len());
         // Pack only the wider joins. One coefficient advances eight independent
         // amplitudes while the small input stays in cache.
-        if self.left.len() >= 8 && self.right.len() * self.shared.len() >= 32 {
+        let split = cfg!(target_os = "macos")
+            && self.left.len() == 4
+            && self.right.len() == 256
+            && self.shared.len() == 4;
+        if self.ordered && cfg!(target_arch = "x86_64") && self.right.len() == 2 {
+            // The two-column OpenBLAS kernel accumulates the imaginary
+            // coefficient first and uses interleaved real/imaginary FMAs.
+            for &j in &self.right {
+                for &i in &self.left {
+                    let mut z = ZERO;
+                    for &(l, h) in &self.shared {
+                        let a = x[i + l];
+                        let b = y[j + h];
+                        z.re = a.re.mul_add(b.re, (-a.im).mul_add(b.im, z.re));
+                        z.im = a.re.mul_add(b.im, a.im.mul_add(b.re, z.im));
+                    }
+                    v.push(z)
+                }
+            }
+        } else if self.ordered && split {
+            // Accelerate splits this small matrix product into even/odd lanes.
+            for &j in &self.right {
+                for &i in &self.left {
+                    let mut accum = [[0f64; 4]; 2];
+                    for (ix, &(l, h)) in self.shared.iter().enumerate() {
+                        let a = x[i + l];
+                        let b = y[j + h];
+                        let z = &mut accum[ix % 2];
+                        z[0] = a.re.mul_add(b.re, z[0]);
+                        z[1] = a.im.mul_add(b.im, z[1]);
+                        z[2] = a.re.mul_add(b.im, z[2]);
+                        z[3] = a.im.mul_add(b.re, z[3]);
+                    }
+                    let [a, b] = accum;
+                    v.push(C::new(
+                        (a[0] + b[0]) - (a[1] + b[1]),
+                        (a[2] + b[2]) + (a[3] + b[3]),
+                    ));
+                }
+            }
+        } else if self.ordered {
+            pulp::Arch::new().dispatch(OrderedJoin {
+                join: self,
+                x,
+                y,
+                out: &mut v,
+            });
+        } else if self.left.len() >= 8 && self.right.len() * self.shared.len() >= 32 {
             let blocks = self.left.len() / 8;
             let mut rows = Vec::with_capacity(blocks * self.shared.len());
-            for tile in self.left.chunks_exact(8) {
+            for tile in self.left.as_chunks::<8>().0 {
                 for &(s, _) in &self.shared {
                     let a: [C; 8] = std::array::from_fn(|i| x[tile[i] + s]);
                     rows.push(a)
@@ -116,6 +221,34 @@ impl Node {
     }
 }
 
+// Keep the two evaluations separate to match the reference math functions.
+#[inline(never)]
+fn sine(x: f64) -> f64 {
+    x.sin()
+}
+fn angle(n: usize, x: f64) -> (f64, f64) {
+    if n <= 16 {
+        (sine(x), x.cos())
+    } else {
+        x.sin_cos()
+    }
+}
+// The reference vectorizes phase application on both targets. The
+// interpreter also contracts scalar multiply-adds on Apple Silicon.
+fn phase(x: C, y: C) -> C {
+    C::new(
+        x.re.mul_add(y.re, -(x.im * y.im)),
+        x.re.mul_add(y.im, x.im * y.re),
+    )
+}
+fn product(x: C, y: C) -> C {
+    if cfg!(target_os = "macos") {
+        phase(x, y)
+    } else {
+        x * y
+    }
+}
+
 fn wire((a, b): (C, C)) -> [C; 4] {
     [a, -b.conj(), b, a.conj()]
 }
@@ -166,7 +299,7 @@ fn parse(n: usize, qasm: &str) -> Result<Vec<Node>> {
             ("RZZ" | "rz", [v]) | ("U1q", [v, _]) => *v,
             _ => bail!("unsupported H2 instruction {name}"),
         };
-        let (s, c) = (theta * 0.5).sin_cos();
+        let (s, c) = angle(n, theta * 0.5);
         if matches!(name, "ZZ" | "RZZ") {
             let j = idx.next().context("missing second wire")??;
             ensure!(i != j && bit[j] == 0, "invalid interaction");
@@ -176,13 +309,17 @@ fn parse(n: usize, qasm: &str) -> Result<Vec<Node>> {
                 let mut data = vec![ZERO; 8];
                 for (k, v) in data.iter_mut().enumerate() {
                     let same = (k >> 1) & 1 == k >> 2;
-                    *v = u[k & 3]
-                        * match (p, same) {
-                            (0, true) => ONE,
-                            (0, false) => ZERO,
-                            (_, true) => d,
-                            (_, false) => d.conj(),
-                        };
+                    let d1 = match (p, same) {
+                        (0, true) => ONE,
+                        (0, false) => ZERO,
+                        (_, true) => d,
+                        (_, false) => d.conj(),
+                    };
+                    *v = if n <= 16 {
+                        phase(u[k & 3], d1)
+                    } else {
+                        u[k & 3] * d1
+                    };
                 }
                 nodes.push(Node::leaf(vec![last[q], axis + p, axis + 2], 0, data));
                 last[q] = axis + p;
@@ -193,11 +330,18 @@ fn parse(n: usize, qasm: &str) -> Result<Vec<Node>> {
             let (p, q) = if name == "rz" {
                 (C::new(c, -s), ZERO)
             } else {
-                let (y, x) = args[1].sin_cos();
+                let (y, x) = angle(n, args[1]);
                 (C::new(c, 0.), C::new(s * y, -s * x))
             };
             let (a, b) = pending[i];
-            pending[i] = (p * a - q.conj() * b, q * a + p.conj() * b);
+            pending[i] = if n <= 16 {
+                (
+                    product(p, a) - product(q.conj(), b),
+                    product(q, a) + product(p.conj(), b),
+                )
+            } else {
+                (p * a - q.conj() * b, q * a + p.conj() * b)
+            };
         }
     }
     ensure!(
@@ -212,13 +356,14 @@ fn parse(n: usize, qasm: &str) -> Result<Vec<Node>> {
 
 // Moving a two-by-two unitary U across a bond replaces X,Y by X U*, U Y.
 // Their contraction is unchanged and the recipient carries both dependencies.
+type PackedFactor = (Box<[Pair]>, [C; 4]);
 struct Port {
     node: usize,
     edge: usize,
     step: usize,
     mask: u32,
     incoming: Vec<(usize, usize)>,
-    cache: HashMap<u32, (Data, [C; 4])>,
+    cache: RefCell<HashMap<u32, PackedFactor>>,
 }
 fn rotate(v: &mut [C], step: usize, u: [C; 4]) {
     for block in v.chunks_exact_mut(2 * step) {
@@ -251,6 +396,7 @@ pub(super) struct Network {
     order: Vec<usize>,
     ports: Vec<Port>,
     hub: Vec<(usize, usize)>,
+    final_sum: Vec<[usize; 3]>,
     small: Option<(Join, Vec<usize>)>,
     pub axes: Vec<Vec<usize>>,
     pub bound: usize,
@@ -264,7 +410,7 @@ impl Network {
             "topology length mismatch"
         );
         for &[a, b] in &plan.joins {
-            let (op, axes) = Join::new(a, b, &nodes);
+            let (op, axes) = Join::new(a, b, &nodes, n <= 16);
             let mask = nodes[a].mask | nodes[b].mask;
             for i in [a, b] {
                 nodes[i].keep = nodes[i].op.is_none() || nodes[i].mask != mask
@@ -290,11 +436,29 @@ impl Network {
         let mut ports: Vec<Port> = vec![];
         let mut hub = vec![];
         let mut small = None;
-        if n <= 20 {
+        let mut final_sum = vec![];
+        if n <= 16 {
+            let mut keys: Vec<_> = axes.iter().flatten().copied().collect();
+            keys.sort_unstable_by(|a, b| b.cmp(a));
+            keys.dedup();
+            // Use the original strided three-way sum order. In the 16-qubit
+            // tree the final two axes are transposed in the innermost loop.
+            if n == 16 {
+                keys.swap(0, 1)
+            }
+            for step in 0..1 << keys.len() {
+                let ix = std::array::from_fn(|i| {
+                    axes[i].iter().enumerate().fold(0, |x, (b, k)| {
+                        x | (((step >> keys.iter().position(|v| v == k).unwrap()) & 1) << b)
+                    })
+                });
+                final_sum.push(ix);
+            }
+        } else if n <= 20 {
             let [a, b, c] = order[..] else {
                 bail!("bad tree")
             };
-            let (op, out) = Join::new(a, b, &nodes);
+            let (op, out) = Join::new(a, b, &nodes, n <= 16);
             ensure!(out.len() == axes[2].len(), "unmatched axes");
             small = Some((op, offsets(&nodes[c].axes, &out)));
         } else {
@@ -318,7 +482,13 @@ impl Network {
                     }
                 }
                 ensure!(mask.count_ones() <= 16, "port exceeds budget");
-                bound += ((16 << axes[node].len()) + 64) << mask.count_ones();
+                // Cache in execution order at the first node with a new mask.
+                // A port with the same mask supersedes its unrotated input.
+                if nodes[id].op.is_some() && mask == nodes[id].mask {
+                    nodes[id].keep = false;
+                    bound -= 16usize << (axes[node].len() + mask.count_ones() as usize);
+                }
+                bound += ((8 << axes[node].len()) + 64) << mask.count_ones();
                 let step = 1
                     << axes[node]
                         .iter()
@@ -330,7 +500,7 @@ impl Network {
                     step,
                     mask,
                     incoming,
-                    cache: HashMap::new(),
+                    cache: RefCell::default(),
                 });
             }
             if n < 32 {
@@ -366,13 +536,14 @@ impl Network {
             }
             ensure!(mask.count_ones() as usize == n, "incomplete hub");
         }
-        ensure!(bound <= 224 << 20, "tensor cache exceeds budget");
+        ensure!(bound <= 64 << 20, "tensor cache exceeds budget");
         Ok(Self {
             nodes,
             order,
             ports,
             hub,
             small,
+            final_sum,
             axes,
             bound,
         })
@@ -393,36 +564,114 @@ impl Network {
         v
     }
     pub fn small(&self, w: u32) -> C {
+        if !self.final_sum.is_empty() {
+            let [a, b, c] = std::array::from_fn(|i| self.value(self.order[i], w));
+            return self
+                .final_sum
+                .iter()
+                .map(|&[i, j, k]| product(product(a[i], b[j]), c[k]))
+                .sum();
+        }
         let (op, perm) = self.small.as_ref().unwrap();
         let x = op.eval(&self.value(op.a, w), &self.value(op.b, w));
         let y = self.value(self.order[2], w);
         x.iter().zip(perm).map(|(a, &i)| *a * y[i]).sum()
     }
-    pub fn factors(&mut self, w: u32) -> Vec<Data> {
-        let mut chain: Vec<_> = self.order.iter().map(|&i| self.value(i, w)).collect();
-        let mut changes = Vec::with_capacity(self.ports.len());
-        for p in &mut self.ports {
+    pub fn constants(&self, layout: &Layout, buf: &mut [Pair]) {
+        for (j, &i) in self.order.iter().enumerate() {
+            if j != 1 && !self.ports.iter().any(|p| p.node == j) {
+                assert_eq!(self.nodes[i].mask, 0);
+                layout.pack(j, &self.value(i, 0), &mut buf[layout.base[j]..]);
+            }
+        }
+    }
+    pub fn factors(&self, w: u32, layout: &Layout, buf: &mut [Pair]) {
+        let mut changes = [[ZERO; 4]; 12];
+        for (index, p) in self.ports.iter().enumerate() {
             let key = w & p.mask;
-            let (q, u) = p.cache.entry(key).or_insert_with(|| {
-                let mut v = chain[p.node].to_vec();
+            let mut cache = p.cache.borrow_mut();
+            let (q, u) = cache.entry(key).or_insert_with(|| {
+                let mut v = self.value(self.order[p.node], w).to_vec();
                 for &(i, step) in &p.incoming {
                     rotate(&mut v, step, changes[i]);
                 }
                 let u = factor(&mut v, p.step);
-                (v.into(), u)
+                let mut packed = vec![[0.; 2]; v.len()].into_boxed_slice();
+                layout.pack(p.node, &v, &mut packed);
+                (packed, u)
             });
-            chain[p.node] = q.clone();
-            changes.push(*u)
+            buf[layout.base[p.node]..layout.base[p.node + 1]].copy_from_slice(q);
+            changes[index] = *u;
         }
-        let mut center = if self.order[1] == 0 {
-            vec![ONE, ZERO, ZERO, ONE]
+        let mut center = [ZERO; 64];
+        if self.order[1] == 0 {
+            center[0] = ONE;
+            center[3] = ONE;
         } else {
-            chain[1].to_vec()
-        };
-        for &(i, step) in &self.hub {
-            rotate(&mut center, step, changes[i]);
+            center.copy_from_slice(&self.value(self.order[1], w));
         }
-        chain[1] = center.into();
-        chain
+        let center = &mut center[..layout.base[2] - layout.base[1]];
+        for &(i, step) in &self.hub {
+            rotate(center, step, changes[i]);
+        }
+        layout.pack(1, center, &mut buf[layout.base[1]..]);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn contract_entanglement_and_reuse_branch() {
+        // Rotate both wires by pi/2 about X and apply ZZ. Conditional on
+        // q[0], q[1] is |+> or |->. A pi/2 Y rotation maps these to 1 or 0.
+        let qasm = "U1q(0.5*pi,0*pi) q[0];
+                    U1q(0.5*pi,0*pi) q[1];
+                    ZZ q[0],q[1];
+                    U1q(0.5*pi,0.5*pi) q[1];
+                    measure q[0] -> c[1];
+                    measure q[1] -> c[0];";
+        let plan = Plan {
+            joins: vec![[0, 2], [1, 3], [6, 4]],
+            order: vec![8, 7, 5],
+            ports: vec![],
+        };
+        let net = Network::new(2, qasm, &plan).unwrap();
+        let p = [0, 1, 2, 3].map(|i| net.small(i).norm_sqr());
+        for (prob, expected) in p.into_iter().zip([0., 0.5, 0.5, 0.]) {
+            assert!((prob - expected).abs() < 1e-14, "{p:?}");
+        }
+        assert!(Rc::ptr_eq(&net.value(8, 0), &net.value(8, 1)));
+        assert_eq!(net.nodes[8].values.borrow().len(), 2);
+    }
+
+    #[test]
+    fn malformed_gates_and_measurements_fail() {
+        for text in [
+            "measure q[0] -> c[0];",
+            "X q[0];",
+            "ZZ q[0],q[0];",
+            "measure q[1] -> c[0];\nrz(1*pi) q[1];",
+            "rz(1*pi) q[2];",
+        ] {
+            assert!(parse(2, text).is_err());
+        }
+    }
+
+    #[test]
+    fn bond_rotation_preserves_contraction() {
+        let mut a = [
+            C::new(1., -2.),
+            C::new(3., 4.),
+            C::new(-1., 0.5),
+            C::new(0.3, -1.),
+        ];
+        let mut b = [ONE, ZERO, C::new(2., -3.), C::new(1., 2.)];
+        let dot = |x: [C; 4], y: [C; 4]| x.into_iter().zip(y).map(|(x, y)| x * y).sum::<C>();
+        let before = dot(a, b);
+        let u = factor(&mut a, 2);
+        rotate(&mut b, 2, u);
+        assert!((before - dot(a, b)).norm() < 1e-13);
     }
 }

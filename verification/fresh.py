@@ -9,13 +9,6 @@ import random
 import statistics
 import sys
 from pathlib import Path
-from unittest.mock import patch
-
-from standalone import process
-
-from faqe.circuits import archive
-from faqe.circuits.exact import sample
-from faqe.datasets import fetch
 
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = ROOT / "target/release/examples/rcs-audit"
@@ -23,43 +16,41 @@ TRACES = ROOT / f"verification/rcs-{platform.machine()}.json.gz"
 
 
 def source(n):
+    from faqe.datasets import fetch
+
     return json.loads(fetch(f"RCS_N{n}_Experiment_10Circuits.json").read_text())
 
 
-def subset(n, i, words):
-    # Reuse the frozen parser, factorization and numerical engine. Score only
-    # the explicit words in this probe rather than drawing a second sample.
-    def select(engine, size, seed, count):
-        return [], {"calls": len(words), "selected": [float(engine(w)) for w in words]}
+def measure(n, i, paired):
+    from standalone import process
 
-    with patch.object(archive, "sample", select):
-        (row,) = archive.circuits(n, indices=[i])
-    print(json.dumps({"mean": row["local"] + 1, "seconds": row["seconds"]}))
+    cmds = {"rust": [BINARY, n, i]}
+    if paired:
+        cmds["python"] = [sys.executable, Path(__file__), "--reference", n, i]
+    order = random.Random(8227 + 10 * n + i).sample(list(cmds), len(cmds))
+    results = {name: process(cmds[name]) for name in order}
+    run, metrics = results["rust"]
+    run["metrics"] = metrics
+    if paired:
+        prior, timing = results["python"]
+        assert prior["calls"] == run["row"]["calls"]
+        assert abs(prior["local"] - run["row"]["local"]) < tolerance(n, prior["local"])
+        run["reference"] = dict(row=prior, metrics=timing)
+    return run
 
 
-def paired(n, i, words, pairs):
-    # Separate children so each peak includes the full cost of preparation.
-    arg = ",".join(map(str, words))
-    cmds = {
-        "python": [sys.executable, Path(__file__), "--reference", str(n), str(i), arg],
-        "rust": [BINARY, n, i, arg],
-    }
-    rng = random.Random(8227)
-    results = []
-    for _ in range(pairs):
-        row = {}
-        values = {}
-        for name in rng.sample(list(cmds), 2):
-            values[name], row[name] = process(cmds[name])
-        ref = values["python"]["mean"]
-        test = statistics.mean(p for _, p in values["rust"]["inputs"])
-        assert abs(test - ref) <= tolerance(n, ref), (test, ref)
-        results.append(row)
-    summary = {
-        k: {name: statistics.median(r[name][k] for r in results) for name in cmds}
-        for k in ["wall", "cpu", "peak_rss"]
-    }
-    return dict(pairs=results, summary=summary)
+def compare(directory):
+    # Ten independent process pairs per width, one for each benchmark circuit.
+    for n in range(12, 33, 4):
+        rows = [
+            json.loads((directory / f"{n}-{i}.json").read_bytes()) for i in range(10)
+        ]
+        assert all(r["check"]["changed"] == 0 for r in rows)
+        for key in ("wall", "cpu", "peak_rss"):
+            old = statistics.median(r["reference"]["metrics"][key] for r in rows)
+            new = statistics.median(r["metrics"][key] for r in rows)
+            print(n, key, old, new, flush=True)
+            assert new <= old, (n, key, old, new)
 
 
 def tolerance(n, p):
@@ -67,6 +58,8 @@ def tolerance(n, p):
 
 
 def verify(t, run):
+    from faqe.circuits.exact import sample
+
     n = t["row"]["n"]
     row = run["row"]
     assert row["n"] == n and row["index"] == t["row"]["index"]
@@ -97,12 +90,13 @@ def verify(t, run):
     prior, old_scores = draws(t["inputs"])
     assert abs(statistics.mean(old_scores) - 1 - t["row"]["local"]) < 1e-10
     changed = sum(x != y for x, y in zip(words, prior, strict=True))
-    if n >= 20:
-        assert changed == 0
+    assert changed == 0, (n, row["index"], changed)
     return dict(max_error=max(errors), changed=changed, previous=t["row"]["local"])
 
 
-def audit(i, directory, quick, pairs):
+def audit(i, directory, quick, paired):
+    from standalone import process
+
     directory.mkdir(exist_ok=True, parents=True)
     with gzip.open(TRACES) as f:
         traces = {v["row"]["n"]: v for v in json.load(f) if v["row"]["index"] == i}
@@ -112,6 +106,11 @@ def audit(i, directory, quick, pairs):
         probs = data["bitstring_probs"][str(i)]
         word = next(iter(probs))
         expected = probs[word] * (1 << n)
+        # Also exercise CPU fallback on macOS, where auto prefers Metal.
+        if platform.system() == "Darwin" and n >= 24:
+            cpu, _ = process([BINARY, n, i, str(int(word, 2)), "cpu"])
+            assert cpu["engine"] == "cpu"
+            assert abs(cpu["inputs"][0][1] - expected) <= tolerance(n, expected)
         result, _ = process([BINARY, n, i, str(int(word, 2))])
         got = result["inputs"][0][1]
         assert abs(expected - got) <= max(1e-8, tolerance(n, expected)), (
@@ -125,32 +124,31 @@ def audit(i, directory, quick, pairs):
         )
         if quick and n > 20:
             continue
-        run, timing = process([BINARY, n, i])
-        run["metrics"] = timing
+        run = measure(n, i, paired)
         run["control"] = {"word": word, "expected": expected, "actual": got}
         path = directory / f"{n}-{i}.json"
         path.write_text(json.dumps(run, allow_nan=False))
         run["check"] = verify(traces[n], run)
-        print(n, i, run["check"], timing, flush=True)
-        if pairs:
-            count = {12: 100, 16: 100, 20: 50, 24: 10, 28: 4, 32: 1}[n]
-            words = list(map(lambda w: int(w, 2), list(probs)[:count]))
-            run["probe"] = paired(n, i, words, pairs)
-            run["probe"]["count"] = len(words)
-            print("Paired", n, i, run["probe"]["summary"], flush=True)
+        print(n, i, run["check"], run["metrics"], flush=True)
         path.write_text(json.dumps(run, allow_nan=False))
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--reference", nargs=3)
+    parser.add_argument("--reference", nargs=2, type=int)
     parser.add_argument("--quick", action="store_true")
-    parser.add_argument("--pairs", type=int, default=0)
+    parser.add_argument("--paired", action="store_true")
+    parser.add_argument("--compare", action="store_true")
     parser.add_argument("--index", type=int, default=0)
     parser.add_argument("--out", type=Path, default=Path("fresh"))
     args = parser.parse_args()
     if args.reference:
-        n, i, words = args.reference
-        subset(int(n), int(i), list(map(int, words.split(","))))
+        from faqe.circuits import archive
+
+        n, i = args.reference
+        (row,) = archive.circuits(n, indices=[i])
+        print(json.dumps(row))
+    elif args.compare:
+        compare(args.out)
     else:
-        audit(args.index, args.out, args.quick, args.pairs)
+        audit(args.index, args.out, args.quick, args.paired)

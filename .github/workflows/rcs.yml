@@ -11,7 +11,7 @@ permissions:
 jobs:
   scores:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
@@ -38,10 +38,25 @@ jobs:
             sudo apt-get update && sudo apt-get install -y time
           fi
           cargo build --locked --release --example rcs-audit
-          python verification/fresh.py --index ${{ matrix.circuit }} --out scores --pairs 5
+          python verification/fresh.py --index ${{ matrix.circuit }} --out scores --paired
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: rcs-${{ matrix.circuit }}
           path: scores/*.json*
           if-no-files-found: error
+  compare:
+    if: ${{ ! inputs.reference }}
+    needs: scores
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: rcs-*
+          path: scores
+          merge-multiple: true
+      - run: python verification/fresh.py --compare --out scores

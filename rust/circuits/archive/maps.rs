@@ -5,7 +5,6 @@ use super::{network::offsets, C};
 use anyhow::{ensure, Result};
 use pulp::{Arch, Simd, WithSimd};
 use std::collections::BTreeMap;
-use std::rc::Rc;
 
 pub(super) type Pair = [f32; 2];
 
@@ -48,7 +47,7 @@ impl Layout {
         for (i, &k) in start.iter().enumerate() {
             active.insert(k, i);
         }
-        let mut widths = vec![0u64; 23];
+        let mut widths = [0u64; 23];
         let mut width = start.len();
         let mut ops = vec![];
         let mut orders = vec![start];
@@ -130,11 +129,9 @@ impl Layout {
             base,
         })
     }
-    pub fn pack(&self, data: &[Rc<[C]>], buf: &mut [Pair]) {
-        for (j, a) in data.iter().enumerate() {
-            for (target, &k) in buf[self.base[j]..].iter_mut().zip(&self.index[j]) {
-                *target = [a[k].re as f32, a[k].im as f32];
-            }
+    pub fn pack(&self, j: usize, data: &[C], dest: &mut [Pair]) {
+        for (target, &k) in dest.iter_mut().zip(&self.index[j]) {
+            *target = [data[k].re as f32, data[k].im as f32];
         }
     }
     pub fn lane(&self, i: usize, s: usize) -> usize {
@@ -242,7 +239,7 @@ impl Apply<'_> {
                 let b = (base + r[i]) / lanes;
                 input[i] = [re[b], im[b]];
             }
-            for (q, group) in m.write.chunks_exact(4).enumerate() {
+            for (q, group) in m.write.as_chunks::<4>().0.iter().enumerate() {
                 let mut dst = [[zero; 2]; 4];
                 let coeff = &self.c[q * I * 4..(q + 1) * I * 4];
                 for i in 0..I {

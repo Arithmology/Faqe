@@ -238,6 +238,19 @@ impl DeviceMaps {
         slice.map_async(MapMode::Read, move |r| {
             let _ = tx.send(r);
         });
+        // The Metal backend sleeps a millisecond between blocking polls.
+        // Keep short maps responsive without busy-waiting on longer ones.
+        for _ in 0..96 {
+            if self
+                .device
+                .poll(PollType::Poll)
+                .context("Metal progress")?
+                .is_queue_empty()
+            {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_micros(50));
+        }
         self.device.poll(PollType::Wait).context("Metal wait")?;
         rx.recv()??;
         let z = l.finish(c, bytemuck::cast_slice(&slice.get_mapped_range()));
