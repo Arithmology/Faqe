@@ -21,13 +21,37 @@ pub(super) fn offsets(axes: &[usize], bits: &[usize]) -> Vec<usize> {
     v
 }
 
+#[derive(Copy, Clone, PartialEq, Eq)]
+enum Reduction {
+    Standard,
+    Accelerate,
+    Haswell,
+    Skylake,
+}
+
+impl Reduction {
+    fn for_archive(n: usize, circuit: usize) -> Self {
+        // Reproduce the arithmetic of the original heterogeneous x86
+        // runners. This selects only the order of the multiply-adds.
+        if n > 16 {
+            Self::Standard
+        } else if cfg!(target_os = "macos") {
+            Self::Accelerate
+        } else if (1..=3).contains(&circuit) {
+            Self::Haswell
+        } else {
+            Self::Skylake
+        }
+    }
+}
+
 struct Join {
     a: usize,
     b: usize,
     left: Vec<usize>,
     right: Vec<usize>,
     shared: Vec<(usize, usize)>,
-    ordered: bool,
+    order: Reduction,
 }
 struct OrderedJoin<'a> {
     join: &'a Join,
@@ -43,24 +67,33 @@ impl pulp::WithSimd for OrderedJoin<'_> {
     #[inline(always)]
     fn with_simd<S: pulp::Simd>(self, _simd: S) {
         let Self { join, x, y, out } = self;
+        // Six-row panels end on a two-lane boundary. A quartet is
+        // also safe when the final full panel ends on a multiple of four.
         match join.left.len() {
             1 => join.tile::<1>(x, y, out),
             2 => join.tile::<2>(x, y, out),
             4 => join.tile::<4>(x, y, out),
+            m if join.order == Reduction::Haswell && m % 6 == 2 => join.tile::<2>(x, y, out),
+            _ if join.order == Reduction::Haswell => join.tile::<4>(x, y, out),
             _ => join.tile::<8>(x, y, out),
         }
     }
 }
 
 impl Join {
-    fn new(a: usize, b: usize, nodes: &[Node], ordered: bool) -> (Self, Vec<usize>) {
+    fn new(a: usize, b: usize, nodes: &[Node], order: Reduction) -> (Self, Vec<usize>) {
         let x = &nodes[a].axes;
         let y = &nodes[b].axes;
         let (mut both, mut out): (Vec<_>, Vec<_>) = x.iter().copied().partition(|k| y.contains(k));
-        let extra: Vec<_> = y.iter().copied().filter(|k| !x.contains(k)).collect();
+        let mut extra: Vec<_> = y.iter().copied().filter(|k| !x.contains(k)).collect();
+        if order == Reduction::Haswell {
+            // Recover the logical BLAS row/column numbers before tiling.
+            out.sort_unstable_by(|a, b| b.cmp(a));
+            extra.sort_unstable_by(|a, b| b.cmp(a));
+        }
         let left = offsets(x, &out);
         let right = offsets(y, &extra);
-        if ordered {
+        if order != Reduction::Standard {
             both.sort_unstable_by(|a, b| b.cmp(a));
         }
         let shared = offsets(x, &both)
@@ -75,7 +108,7 @@ impl Join {
                 left,
                 right,
                 shared,
-                ordered,
+                order,
             },
             out,
         )
@@ -92,8 +125,28 @@ impl Join {
                 rows.push(a);
             }
         }
-        for &j in &self.right {
-            for block in rows.chunks_exact(self.shared.len()) {
+        let m = self.left.len();
+        let n = self.right.len();
+        for (col, &j) in self.right.iter().enumerate() {
+            for (row, block) in rows.chunks_exact(self.shared.len()).enumerate() {
+                // In the Haswell order complete six-row panels use an
+                // interleaved sum. For four-row matrices the first column
+                // panel is split, and subsequent panels are interleaved.
+                if self.order == Reduction::Haswell
+                    && ((n >= 4 && row * W < m - m % 6)
+                        || (m == 4 && n >= 256 && col >= 192.min(n / 2)))
+                {
+                    let mut z = [ZERO; W];
+                    for (a, &(_, t)) in block.iter().zip(&self.shared) {
+                        let b = y[j + t];
+                        for i in 0..W {
+                            z[i].re = (-a[i].im).mul_add(b.im, a[i].re.mul_add(b.re, z[i].re));
+                            z[i].im = a[i].im.mul_add(b.re, a[i].re.mul_add(b.im, z[i].im));
+                        }
+                    }
+                    v.extend(z);
+                    continue;
+                }
                 let mut z = [[0f64; W]; 4];
                 for (a, &(_, t)) in block.iter().zip(&self.shared) {
                     let b = y[j + t];
@@ -114,11 +167,11 @@ impl Join {
         let mut v = Vec::with_capacity(self.left.len() * self.right.len());
         // Pack only the wider joins. One coefficient advances eight independent
         // amplitudes while the small input stays in cache.
-        let split = cfg!(target_os = "macos")
+        let split = self.order == Reduction::Accelerate
             && self.left.len() == 4
             && self.right.len() == 256
             && self.shared.len() == 4;
-        if self.ordered && cfg!(target_arch = "x86_64") && self.right.len() == 2 {
+        if self.order == Reduction::Skylake && self.right.len() == 2 {
             // The two-column OpenBLAS kernel accumulates the imaginary
             // coefficient first and uses interleaved real/imaginary FMAs.
             for &j in &self.right {
@@ -133,7 +186,7 @@ impl Join {
                     v.push(z)
                 }
             }
-        } else if self.ordered && split {
+        } else if split {
             // Accelerate splits this small matrix product into even/odd lanes.
             for &j in &self.right {
                 for &i in &self.left {
@@ -154,7 +207,7 @@ impl Join {
                     ));
                 }
             }
-        } else if self.ordered {
+        } else if self.order != Reduction::Standard {
             pulp::Arch::new().dispatch(OrderedJoin {
                 join: self,
                 x,
@@ -403,14 +456,15 @@ pub(super) struct Network {
 }
 
 impl Network {
-    pub fn new(n: usize, qasm: &str, plan: &Plan) -> Result<Self> {
+    pub fn new(n: usize, qasm: &str, plan: &Plan, circuit: usize) -> Result<Self> {
         let mut nodes = parse(n, qasm)?;
+        let reduction = Reduction::for_archive(n, circuit);
         ensure!(
             nodes.len() == plan.joins.len() + plan.order.len(),
             "topology length mismatch"
         );
         for &[a, b] in &plan.joins {
-            let (op, axes) = Join::new(a, b, &nodes, n <= 16);
+            let (op, axes) = Join::new(a, b, &nodes, reduction);
             let mask = nodes[a].mask | nodes[b].mask;
             for i in [a, b] {
                 nodes[i].keep = nodes[i].op.is_none() || nodes[i].mask != mask
@@ -458,7 +512,7 @@ impl Network {
             let [a, b, c] = order[..] else {
                 bail!("bad tree")
             };
-            let (op, out) = Join::new(a, b, &nodes, n <= 16);
+            let (op, out) = Join::new(a, b, &nodes, reduction);
             ensure!(out.len() == axes[2].len(), "unmatched axes");
             small = Some((op, offsets(&nodes[c].axes, &out)));
         } else {
@@ -637,7 +691,7 @@ mod tests {
             order: vec![8, 7, 5],
             ports: vec![],
         };
-        let net = Network::new(2, qasm, &plan).unwrap();
+        let net = Network::new(2, qasm, &plan, 0).unwrap();
         let p = [0, 1, 2, 3].map(|i| net.small(i).norm_sqr());
         for (prob, expected) in p.into_iter().zip([0., 0.5, 0.5, 0.]) {
             assert!((prob - expected).abs() < 1e-14, "{p:?}");

@@ -83,7 +83,7 @@ impl Archive {
             .programs
             .get(&i.to_string())
             .context("unknown circuit")?;
-        let net = Network::new(self.n, qasm, p)?;
+        let net = Network::new(self.n, qasm, p, i)?;
         let wide = if self.n >= 24 {
             let mut executor = Wide::new(Layout::new(&net.axes, self.n)?, accelerate)?;
             net.constants(&executor.layout, &mut executor.buf);

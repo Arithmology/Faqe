@@ -4,6 +4,7 @@ import argparse
 import gzip
 import json
 import math
+import os
 import platform
 import random
 import statistics
@@ -21,6 +22,39 @@ def source(n):
     return json.loads(fetch(f"RCS_N{n}_Experiment_10Circuits.json").read_text())
 
 
+def reference(n, i):
+    # The original x86 capture used two different OpenBLAS kernels. Pin
+    # their order when supported, before importing NumPy. Never force
+    # AVX-512 instructions on a runner which does not implement them.
+    native = True
+    if n <= 16 and sys.platform == "linux" and platform.machine() == "x86_64":
+        if 1 <= i <= 3:
+            os.environ["OPENBLAS_CORETYPE"] = "Haswell"
+        elif "avx512f" in Path("/proc/cpuinfo").read_text():
+            os.environ["OPENBLAS_CORETYPE"] = "SkylakeX"
+        else:
+            native = False
+    from faqe.circuits import archive
+
+    original = archive.sample
+    inputs = []
+    draws = []
+
+    def observe(score, *args):
+        def evaluate(word):
+            weight = float(score(word))
+            inputs.append((word, weight))
+            return weight
+
+        words, stats = original(evaluate, *args)
+        draws.extend(words)
+        return words, stats
+
+    archive.sample = observe
+    (row,) = archive.circuits(n, indices=[i])
+    print(json.dumps(dict(row=row, inputs=inputs, words=draws, native_order=native)))
+
+
 def measure(n, i, paired):
     from standalone import process
 
@@ -33,9 +67,20 @@ def measure(n, i, paired):
     run["metrics"] = metrics
     if paired:
         prior, timing = results["python"]
-        assert prior["calls"] == run["row"]["calls"]
-        assert abs(prior["local"] - run["row"]["local"]) < tolerance(n, prior["local"])
-        run["reference"] = dict(row=prior, metrics=timing)
+        assert prior["row"]["calls"] == run["row"]["calls"]
+        for (w, p), (v, q) in zip(prior["inputs"], run["inputs"], strict=True):
+            assert w == v and abs(p - q) <= tolerance(n, p), (n, i, w, p, q)
+        # Compare XEB on identical words even when this CPU cannot execute
+        # the historical BLAS kernel. verify() always checks every historical
+        # draw as well as running the Python sampler on the Rust weights.
+        scores = dict(prior["inputs"])
+        aligned = statistics.mean(scores[w] for w in run["row"]["words"]) - 1
+        assert abs(aligned - run["row"]["local"]) <= tolerance(n, aligned + 1)
+        if prior["native_order"]:
+            assert prior["words"] == run["row"]["words"]
+            assert abs(prior["row"]["local"] - aligned) <= 1e-10
+        prior.update(metrics=timing, aligned_xeb=aligned)
+        run["reference"] = prior
     return run
 
 
@@ -143,11 +188,7 @@ if __name__ == "__main__":
     parser.add_argument("--out", type=Path, default=Path("fresh"))
     args = parser.parse_args()
     if args.reference:
-        from faqe.circuits import archive
-
-        n, i = args.reference
-        (row,) = archive.circuits(n, indices=[i])
-        print(json.dumps(row))
+        reference(*args.reference)
     elif args.compare:
         compare(args.out)
     else:
