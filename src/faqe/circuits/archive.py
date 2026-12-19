@@ -15,7 +15,7 @@ from .local_program import parse
 from .pathstream import Evaluator
 
 
-def circuits(n, *, backend="auto"):
+def circuits(n, *, backend="auto", indices=range(10)):
     d = json.loads(fetch(f"RCS_N{n}_Experiment_10Circuits.json").read_text())
     metal = backend == "metal" or (
         backend == "auto"
@@ -23,7 +23,7 @@ def circuits(n, *, backend="auto"):
         and platform.machine() == "arm64"
         and shutil.which("clang++") is not None
     )
-    for j in range(10):
+    for j in indices:
         key = str(j)
         if backend == "statevector":
             from .statevector import run
