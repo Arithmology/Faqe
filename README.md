@@ -1,22 +1,95 @@
 # FAQE
 
-FAQE 0.3.2 runs eleven classical solvers in one Rust executable. The library, JSON CLI and MCP server share one implementation. The executable runs offline with no Python installation, compiler or quantum credentials. Benchmarks compare results with archived hardware observations where available. No live quantum jobs are submitted.
+FAQE gives researchers and engineers eleven classical solvers for running problems locally and comparing their results with published quantum experiments.
+
+## Why FAQE?
+
+How close can a laptop get to a result measured on quantum hardware? FAQE runs a classical method locally and scores it against archived results. You can test your own inputs offline without a quantum SDK, credentials or hardware access.
+
+FAQE never submits a quantum job. Each benchmark measures a specific outcome, such as cut weight or energy error. Some comparisons cover only a published special case, and backtracking has no matching hardware result. See the [evidence limits](docs/DISCOVERY.md).
+
+## Example
+
+Find a cut in a three-vertex path with edge weights 1 and 2.
+
+```console
+$ echo '{"task":"maxcut","n":3,"edges":[[0,1,1],[1,2,2]],"seed":7}' | faqe solve
+{"answer":[1,0,1],"best":3.0,"mode":"solve","task":"maxcut"}
+```
+
+The middle vertex is on one side and both endpoints are on the other. Both edges cross the cut, so their weights add up to 3.
+
+## Status
+
+FAQE **0.3.2** is pre-1.0 and actively maintained by [Mikko Kotila](https://github.com/mikkokotila) at [Arithmology](https://github.com/Arithmology). [Continuous integration](https://github.com/Arithmology/Faqe/actions/workflows/test.yml) tests macOS 15 on Apple Silicon and Ubuntu Linux on x86-64. See the [changelog by commit](https://github.com/Arithmology/Faqe/commits/main/) and [release verification procedure](docs/STANDALONE.md).
 
 ## Install
 
-Download the matching `faqe-0.3.2-macos-15` (Apple Silicon) or `faqe-0.3.2-ubuntu-latest` (Linux x86-64) artifact from [Verify FAQE](https://github.com/mikkokotila/faqe/actions/workflows/test.yml). Unzip and run `chmod +x faqe faqe-mcp`. The `faqe` file alone includes the server. You can also build from the private repository with rustup and Cargo.
+Both options require access to this private repository.
+
+### Prebuilt binaries
+
+Open a successful `main` run of [Verify FAQE](https://github.com/Arithmology/Faqe/actions/workflows/test.yml). Download `faqe-0.3.2-macos-15` for Apple Silicon or `faqe-0.3.2-ubuntu-latest` for Linux x86-64. Extract the ZIP and run these commands from the extracted directory.
 
 ```sh
-git clone https://github.com/mikkokotila/faqe.git
-cd faqe
-cargo install --locked --path .
-faqe example
+mkdir -p "$HOME/.local/bin"
+install -m 755 faqe faqe-mcp "$HOME/.local/bin/"
+export PATH="$HOME/.local/bin:$PATH"
 ```
 
-## API
+Keep `$HOME/.local/bin` on your shell’s path for future sessions. The binaries run without Python, Rust or quantum credentials.
+
+### From source
+
+Install Git, [rustup](https://rustup.rs/) and a system linker. The repository pins [Rust 1.100.0](rust-toolchain.toml).
+
+```sh
+git clone https://github.com/Arithmology/Faqe.git
+cd Faqe
+cargo install --locked --path .
+```
+
+## Quickstart
+
+```sh
+faqe example maxcut
+```
+
+This runs a built-in four-vertex problem offline. Look for `"best":6.0` in the JSON output. Run `faqe example` to try all eleven tasks.
+
+## Usage
+
+| Task names | Result |
+| --- | --- |
+| `maxcut`, `independent_set`, `knapsack` | A heuristic solution and its score. Optimality is not guaranteed. |
+| `spin` | Magnetization over time after an Ising quench. |
+| `nitrogen` | Selected configuration interaction energy of N₂ in hartree. |
+| `rcs` | Counts from a clipped random-circuit distribution, with bit zero on the right. |
+| `backtracking`, `polynomial_learning`, `simon` | A witness or unknown status, Boolean polynomial terms, or a period estimate. |
+| `amplitude_estimation`, `group_testing` | An estimate with its probability distribution, or detected items with a completion flag. |
+
+Run `faqe catalog` for the JSON schema and a request for each task. Save one request as `request.json` and pass it to `faqe solve < request.json`. See the [request schema](rust/catalog.json) for field names and defaults and the [algorithm documentation](docs/algorithms) for guarantees and verification.
+
+### Benchmarks
+
+```sh
+faqe benchmark maxcut
+faqe benchmark discovery
+faqe benchmark rcs --width 12
+faqe benchmark all
+```
+
+`discovery` runs the five tasks in the last two rows. Compare `local` with `hardware` using the reported `metric`. For MaxCut, higher is better. For energy error, lower is better. A null hardware value means there is no matching observation.
+
+MaxCut, knapsack and discovery ship with the executable. Spin, nitrogen, random circuit sampling (RCS) and independent set download checksum-verified inputs on first use. Set `FAQE_CACHE` to override `~/.cache/faqe`. The full KAIST download for independent set is about 704 MB.
+
+RCS computes probabilities from the original H2 gate programs. Both `--backend auto` and `--backend fresh` do this. Omit `--width` to run all 60 circuits across six archives totaling about 14 MB. A full run can take minutes on Apple Silicon and considerably longer on CPU alone.
+
+### Rust library
 
 ```rust
 use serde_json::json;
+
 fn main() -> anyhow::Result<()> {
     let result = faqe::solve(json!({"task":"maxcut","n":3,"edges":[[0,1,1],[1,2,2]]}))?;
     assert_eq!(result["best"], 3.0);
@@ -24,34 +97,9 @@ fn main() -> anyhow::Result<()> {
 }
 ```
 
-`faqe::catalog()` returns the complete JSON request schema and examples. Use `faqe::example("spin")` for one offline example or `faqe::benchmark("spin", None, "auto")` for a comparison.
+The [Rust API](rust/lib.rs) also exposes `faqe::catalog()`, `faqe::example("spin")` and `faqe::benchmark("spin", None, "auto")`.
 
-```sh
-faqe catalog
-echo '{"task":"maxcut","n":3,"edges":[[0,1,1],[1,2,2]],"seed":7}' | faqe solve
-faqe example nitrogen
-faqe benchmark discovery
-faqe benchmark rcs --width 12
-faqe benchmark all
-```
-
-MaxCut, independent set and knapsack are heuristics. Spin returns the magnetization curve after an Ising quench. Nitrogen computes a selected configuration interaction energy in hartree. RCS samples a clipped circuit distribution, with bit zero on the right. The discovery tasks are backtracking, polynomial learning, Simon, amplitude estimation and group testing. See the [algorithm contracts](docs/algorithms) and [evidence limits](docs/DISCOVERY.md).
-
-## Agent interface
-
-```sh
-codex mcp add faqe -- faqe mcp
-```
-
-Both `faqe mcp` and `faqe-mcp` serve MCP over standard input and output. Start with `catalog()`, then use `solve(request)`, `example(task)` or `benchmark(task, width=None, backend="auto")`.
-
-## Benchmarks
-
-The spin, nitrogen, RCS and independent-set comparisons fetch checksum-pinned inputs on first use. Set `FAQE_CACHE` to change the default cache at `~/.cache/faqe`. The full KAIST data download is about 704 MB. Other benchmarks ship with the executable. See [data provenance](src/faqe/data/NOTICE.md).
-
-RCS reads the original H2 QASM and computes every requested probability in Rust. Run `faqe benchmark rcs --width 12` for a quick check. Omit the width for all 60 circuits. The six archives total about 14 MB. The full run can take minutes on Apple Silicon and considerably longer on CPU alone. Both `auto` and `fresh` use fresh contraction. The former `score_replay` option has been removed.
-
-For individual probabilities, use the [Rust interface](rust/circuits/archive.rs). The return value is the uncapped linear XEB weight. Divide by 2ⁿ for the probability.
+For an individual [H2 circuit](rust/circuits/archive.rs), `score` returns the uncapped linear XEB weight. Divide by 2ⁿ to recover the probability.
 
 ```rust
 let archive = faqe::rcs::Archive::load(12)?;
@@ -59,6 +107,28 @@ let mut circuit = archive.circuit(0)?;
 let probability = circuit.score(42)? / 4096.0;
 ```
 
-## Verification
+### MCP server
 
-Run `cargo test --release --locked`. The [standalone release audit](docs/STANDALONE.md) compares against the frozen Python package on macOS arm64 and Linux x86-64. [Engineering standard](docs/ADDING_ALGORITHMS.md) applies to every new algorithm.
+```sh
+codex mcp add faqe -- faqe mcp
+```
+
+Both `faqe mcp` and `faqe-mcp` serve the Model Context Protocol over standard input and output. Use `catalog()`, `solve(request)`, `example(task)` or `benchmark(task, width=None, backend="auto")`.
+
+## Help
+
+Use [GitHub Issues](https://github.com/Arithmology/Faqe/issues) for questions and bugs. For a bug, include `faqe --version`, your platform, a minimal input and the expected and actual results. Report security issues privately to [Mikko Kotila](https://github.com/mikkokotila) through your existing project contact channel.
+
+## Contributing
+
+Contributions are welcome by pull request. Run `cargo test --release --locked` before submitting. For solver changes, follow the [algorithm contribution guide](docs/ADDING_ALGORITHMS.md) and [pull request checklist](.github/pull_request_template.md).
+
+## License
+
+This repository declares no software license for FAQE. Contact the maintainer for permission to reuse or redistribute the software. The [benchmark data notices](src/faqe/data/NOTICE.md) list the separate terms for each source.
+
+## How to cite
+
+> Arithmology. (2026). *FAQE* (Version 0.3.2) [Computer software]. [GitHub](https://github.com/Arithmology/Faqe/tree/b20be421a8c4f3cece6530e970d288e6fbaf8c46).
+
+For reproducibility, include the commit, task, input and seed where applicable. When reporting a hardware comparison, also cite the [original experiment](src/faqe/data/NOTICE.md).
