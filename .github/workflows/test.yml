@@ -6,6 +6,23 @@ on:
 permissions:
   contents: read
 jobs:
+  proofs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Kani for verification only
+        run: |
+          cargo install --locked kani-verifier --version '=0.68.0'
+          kani setup
+      - name: Prove each algorithm contract
+        shell: bash
+        run: |
+          for file in verification/contracts/*.rs; do
+            kani --output-format terse "$file" | tee "$RUNNER_TEMP/proof.log"
+            # Kani also exits successfully when a file contains no harnesses.
+            grep -Eq '^Complete - [1-9][0-9]* successfully verified harnesses, 0 failures,' "$RUNNER_TEMP/proof.log"
+          done
   package:
     strategy:
       fail-fast: false

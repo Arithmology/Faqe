@@ -1,16 +1,15 @@
+#![forbid(unsafe_code)]
+
 // One candidate per shot in the same 11 x 18 king lattice. Separate stages
 // ensure that the sampler never receives the observations or exact solution.
 #[allow(dead_code)]
-mod engine {
-    include!("baseline.rs");
-    pub fn draw(n: usize, edges: &[(usize, usize)], seed: u64) -> Vec<bool> {
-        let e: Vec<_> = edges.iter().map(|&(u, v)| Edge { u, v, w: 1. }).collect();
-        let (raw, _, _) = solve(n, &e, seed, 1, "parity", false);
-        raw.bits.iter().map(|b| b & 1 != 0).collect()
-    }
-}
+#[path = "baseline.rs"]
+mod engine;
+#[path = "kernels/independent_set.rs"]
+mod independent_set;
+
+use independent_set::{repair, Mask};
 use std::{io::Write, time::Instant};
-type Mask = [u16; 18];
 fn bits(buf: &[u8]) -> Mask {
     std::array::from_fn(|i| u16::from_le_bytes([buf[i * 2], buf[i * 2 + 1]]))
 }
@@ -63,29 +62,6 @@ fn shot(a: Mask, seed: u64) -> Mask {
         }
     }
     ans
-}
-// Preserve as many proposed vertices as possible in a fixed order, then fill.
-fn repair(a: Mask, proposal: Mask) -> Mask {
-    let mut out = [0u16; 18];
-    let mut forbid = [0u16; 20];
-    for take in [true, false] {
-        for c in 0..18 {
-            let mut can = a[c] & (if take { proposal[c] } else { !proposal[c] });
-            loop {
-                can &= !forbid[c + 1];
-                if can == 0 {
-                    break;
-                }
-                let b = can & can.wrapping_neg();
-                out[c] |= b;
-                for u in &mut forbid[c..c + 3] {
-                    *u |= b | b << 1 | b >> 1;
-                }
-            }
-        }
-    }
-    assert!(valid(a, out));
-    out
 }
 // Exact independent optimum by column DP. No neighboring bits within or between columns.
 fn optimum(a: Mask, patterns: &[Vec<(usize, usize, u8)>]) -> u8 {
