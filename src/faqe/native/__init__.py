@@ -12,7 +12,7 @@ from pathlib import Path
 def executable(name):
     if name in {"baseline", "mis"}:
         compiler = "rustc"
-        options = ["--edition", "2021", "-O", name + ".rs"]
+        options = ["--edition", "2021", "-Funsafe-code", "-O", name + ".rs"]
     elif name == "batch":
         compiler = "c++"
         options = ["-std=c++17", "-O3", "-shared", "-fPIC", "batch.cpp"]

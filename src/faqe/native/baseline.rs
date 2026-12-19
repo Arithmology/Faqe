@@ -1,3 +1,8 @@
+#![forbid(unsafe_code)]
+
+#[path = "kernels/maxcut.rs"]
+mod maxcut;
+
 // One 64-bit word per vertex. Bit k is the spin in candidate k.
 use std::io::{self, Read, Write};
 use std::time::Instant;
@@ -165,13 +170,13 @@ fn sample(gates: &[Gate], x: &mut [u64], rng: &mut Rng) {
 // High degree uses the identical ordered floating-point sum one candidate at a time.
 struct Rule {
     near: Vec<(usize, f64)>,
-    winners: Vec<u8>,
+    winners: u8,
 }
 fn rules(n: usize, edges: &[Edge]) -> Vec<Rule> {
     let mut rows: Vec<Rule> = (0..n)
         .map(|_| Rule {
             near: vec![],
-            winners: vec![],
+            winners: 0,
         })
         .collect();
     for &Edge { u, v, w } in edges {
@@ -189,8 +194,8 @@ fn rules(n: usize, edges: &[Edge]) -> Vec<Rule> {
                 .enumerate()
                 .map(|(i, (_, w))| if (s >> i) & 1 == 1 { w.abs() } else { -w.abs() })
                 .sum();
-            if g > 1e-12 && !r.winners.iter().any(|&a| a & s == a) {
-                r.winners.push(s);
+            if g > 1e-12 && !(1..s).any(|a| a & s == a && r.winners & (1 << a) != 0) {
+                r.winners |= 1 << s;
             }
         }
     }
@@ -206,15 +211,7 @@ fn improve(x: &mut [u64], rows: &[Rule], active: u64) {
                 for (j, &(v, w)) in r.near.iter().enumerate() {
                     bad[j] = x[u] ^ x[v] ^ mask(w);
                 }
-                for &s in &r.winners {
-                    let mut a = s;
-                    let mut group = u64::MAX;
-                    while a != 0 {
-                        group &= bad[a.trailing_zeros() as usize];
-                        a &= a - 1;
-                    }
-                    flip |= group;
-                }
+                flip = maxcut::winning_lanes(bad, r.winners, active);
             } else {
                 for k in 0..active.count_ones() {
                     let mut gain = 0.;
@@ -226,8 +223,8 @@ fn improve(x: &mut [u64], rows: &[Rule], active: u64) {
                     }
                 }
             }
-            x[u] ^= flip & active;
-            changed |= flip & active;
+            x[u] ^= flip;
+            changed |= flip;
         }
         if changed == 0 {
             return;
@@ -338,7 +335,7 @@ fn solve(
         }
     }
     for b in 0..batches {
-        let active = u64::MAX >> (64 - (budget - 64 * b).min(64));
+        let active = maxcut::active(budget - 64 * b);
         let x = &raw.bits[n * b..n * (b + 1)];
         let (best, idx) = score(x, edges, active, b * 64);
         if best > raw.best {
@@ -352,7 +349,7 @@ fn solve(
         let rules = rules(n, edges);
         let mut y = empty();
         for b in 0..batches {
-            let active = u64::MAX >> (64 - (budget - 64 * b).min(64));
+            let active = maxcut::active(budget - 64 * b);
             let x = &mut y.bits[n * b..n * (b + 1)];
             x.copy_from_slice(&raw.bits[n * b..n * (b + 1)]);
             improve(x, &rules, active);
@@ -366,6 +363,13 @@ fn solve(
         (y, start.elapsed().as_nanos())
     });
     (raw, t, post)
+}
+// The lattice archive uses one raw candidate from the same sampler.
+#[allow(dead_code)]
+pub(crate) fn draw(n: usize, edges: &[(usize, usize)], seed: u64) -> Vec<bool> {
+    let e: Vec<_> = edges.iter().map(|&(u, v)| Edge { u, v, w: 1. }).collect();
+    let (raw, _, _) = solve(n, &e, seed, 1, "parity", false);
+    raw.bits.iter().map(|b| b & 1 != 0).collect()
 }
 // Input contains the graph only, followed by method/seed/budget/refine commands.
 // Emit timing and best score, then the packed candidate matrix in little-endian order.

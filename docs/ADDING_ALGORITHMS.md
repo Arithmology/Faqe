@@ -1,6 +1,23 @@
 # Adding an algorithm to FAQE
 
-Use this template for every solver. Record the decisions and measurements in the algorithm's protocol. For a step that does not apply, explain why. See [the original methods](METHODS.md) and [the discovery audit](DISCOVERY.md#optimization-audit).
+This is the engineering standard for every new FAQE algorithm. Ship all three deliverables under the same name as the public task. Keep the existing benchmark protocol as an independent release requirement. See [the original methods](METHODS.md) and [the discovery audit](DISCOVERY.md#optimization-audit).
+
+## Required deliverables
+
+1. **Mathematical specification** in `docs/algorithms/<task>.md`. Use the headings `Inputs`, `Guarantees`, `Invariant`, `Termination`, `Storage` and `Evidence` at level two. State preconditions, precise postconditions, tie handling, invalid inputs, numerical tolerances and exclusions. For each loop or recursion, give a decreasing measure and a bound.
+2. **Portable Rust implementation** in `src/faqe/native/kernels/<task>.rs`. Import it from the shipped backend. Forbid unsafe code, use fixed-capacity, allocation-free storage in the kernel and document all byte bounds separately from input, output and preparation. Validate at the boundary. Keep verification and reference computations out of the release path. Test on Apple Silicon and Linux x86-64.
+3. **Independent verification** in `verification/contracts/<task>.rs`. Use a `#![no_std]` harness that imports the production module by path. Provide a `#[test]` named `oracle` that compares with an independent implementation. Machine-check the promised properties with [Kani](https://model-checking.github.io/kani/tutorial-first-steps.html) wherever feasible. At minimum prove a meaningful kernel invariant. For claims outside the model, document the gap and test independently. Keep [unwinding assertions](https://model-checking.github.io/kani/tutorial-loop-unwinding.html) enabled. State input bounds and proof limits explicitly.
+
+See the [lattice repair](algorithms/independent_set.md) and [MaxCut](algorithms/maxcut.md) contracts. The [inventory check](../tests/test_contracts.py) covers every new registry entry. The nine listed legacy tasks predate the standard. Only remove entries as they migrate. CI checks the installed source against the checkout, compiles the backends and runs the oracles. A separate Linux job runs every proof file and rejects zero harnesses. Reviewers check that the mathematical claim, production dispatch and independent evidence agree.
+
+Run locally from the checkout with the installed wheel and its test extras. [Kani](https://model-checking.github.io/kani/install-guide.html) is needed only for verification. The proofs concern Rust code under the modeled bounds. They do not certify generated machine code.
+
+```sh
+python -m pytest -q tests/test_contracts.py
+cargo install --locked kani-verifier --version '=0.68.0'
+kani setup
+for file in verification/contracts/*.rs; do kani "$file" || exit 1; done
+```
 
 ## 1. Freeze the question
 
