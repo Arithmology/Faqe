@@ -54,7 +54,7 @@ jobs:
           PATH="$PWD" "$GITHUB_WORKSPACE/target/release/faqe" example > examples.json
       - uses: actions/upload-artifact@v4
         with:
-          name: faqe-0.3.1-${{ matrix.os }}
+          name: faqe-0.3.2-${{ matrix.os }}
           path: |
             target/release/faqe
             target/release/faqe-mcp

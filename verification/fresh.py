@@ -55,17 +55,26 @@ def reference(n, i):
     print(json.dumps(dict(row=row, inputs=inputs, words=draws, native_order=native)))
 
 
-def measure(n, i, paired):
+def measure(n, i, paired, baseline=None):
     from standalone import process
 
     cmds = {"rust": [BINARY, n, i]}
-    if paired:
+    if baseline:
+        cmds["baseline"] = [baseline, n, i]
+    elif paired:
         cmds["python"] = [sys.executable, Path(__file__), "--reference", n, i]
     order = random.Random(8227 + 10 * n + i).sample(list(cmds), len(cmds))
     results = {name: process(cmds[name]) for name in order}
     run, metrics = results["rust"]
     run["metrics"] = metrics
-    if paired:
+    if baseline:
+        prior, timing = results["baseline"]
+        assert prior["row"]["words"] == run["row"]["words"]
+        for (w, p), (v, q) in zip(prior["inputs"], run["inputs"], strict=True):
+            assert w == v and abs(p - q) <= tolerance(n, p), (n, i, w, p, q)
+        prior["metrics"] = timing
+        run["reference"] = prior
+    elif paired:
         prior, timing = results["python"]
         assert prior["row"]["calls"] == run["row"]["calls"]
         for (w, p), (v, q) in zip(prior["inputs"], run["inputs"], strict=True):
@@ -84,9 +93,11 @@ def measure(n, i, paired):
     return run
 
 
-def compare(directory):
+def compare(directory, width=None):
     # Ten independent process pairs per width, one for each benchmark circuit.
     for n in range(12, 33, 4):
+        if width is not None and width != n:
+            continue
         rows = [
             json.loads((directory / f"{n}-{i}.json").read_bytes()) for i in range(10)
         ]
@@ -139,7 +150,7 @@ def verify(t, run):
     return dict(max_error=max(errors), changed=changed, previous=t["row"]["local"])
 
 
-def audit(i, directory, quick, paired):
+def audit(i, directory, quick, paired, baseline=None):
     from standalone import process
 
     directory.mkdir(exist_ok=True, parents=True)
@@ -169,11 +180,13 @@ def audit(i, directory, quick, paired):
         )
         if quick and n > 20:
             continue
-        run = measure(n, i, paired)
+        run = measure(n, i, paired, baseline)
         run["control"] = {"word": word, "expected": expected, "actual": got}
         path = directory / f"{n}-{i}.json"
         path.write_text(json.dumps(run, allow_nan=False))
         run["check"] = verify(traces[n], run)
+        if baseline:
+            run["reference"]["check"] = verify(traces[n], run["reference"])
         print(n, i, run["check"], run["metrics"], flush=True)
         path.write_text(json.dumps(run, allow_nan=False))
 
@@ -182,14 +195,17 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--reference", nargs=2, type=int)
     parser.add_argument("--quick", action="store_true")
-    parser.add_argument("--paired", action="store_true")
+    pair = parser.add_mutually_exclusive_group()
+    pair.add_argument("--paired", action="store_true")
+    pair.add_argument("--rust-baseline", type=Path)
+    parser.add_argument("--compare-32", action="store_true")
     parser.add_argument("--compare", action="store_true")
     parser.add_argument("--index", type=int, default=0)
     parser.add_argument("--out", type=Path, default=Path("fresh"))
     args = parser.parse_args()
     if args.reference:
         reference(*args.reference)
-    elif args.compare:
-        compare(args.out)
+    elif args.compare or args.compare_32:
+        compare(args.out, 32 if args.compare_32 else None)
     else:
-        audit(args.index, args.out, args.quick, args.paired)
+        audit(args.index, args.out, args.quick, args.paired, args.rust_baseline)
