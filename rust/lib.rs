@@ -2,6 +2,7 @@
 mod benchmark;
 pub mod chemistry;
 mod circuits;
+pub use circuits::archive as rcs;
 mod discovery;
 #[path = "../src/faqe/native/kernels.rs"]
 mod kernels;

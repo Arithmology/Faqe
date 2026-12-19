@@ -173,6 +173,7 @@ def measure(task, pairs):
     )
     if task == "rcs":
         cmds["python"] = [sys.executable, Path(__file__), "--reference-rcs"]
+        cmds["rust"] = [BINARY.parent / "examples/rcs-audit", "replay"]
     if task == "fresh":
         cmds = dict(
             python=[sys.executable, "-m", "faqe", "example", "nitrogen"],

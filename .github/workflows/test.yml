@@ -48,12 +48,13 @@ jobs:
           cargo fmt --all --check
           cargo test --release --locked
           cargo build --release --locked
+          cargo build --release --locked --example rcs-audit
           mkdir -p "$RUNNER_TEMP/empty"
           cd "$RUNNER_TEMP/empty"
           PATH="$PWD" "$GITHUB_WORKSPACE/target/release/faqe" example > examples.json
       - uses: actions/upload-artifact@v4
         with:
-          name: faqe-0.3.0-${{ matrix.os }}
+          name: faqe-0.3.1-${{ matrix.os }}
           path: |
             target/release/faqe
             target/release/faqe-mcp
@@ -71,6 +72,8 @@ jobs:
           key: faqe-kaist-${{ hashFiles('src/faqe/data/packed.json') }}
       - name: Check the native solver, CLI and agent against the Python oracle
         run: python verification/standalone.py --audit
+      - name: Verify fresh H2 probabilities at all six widths
+        run: python verification/fresh.py --quick
       - name: Profile answer preparation and native kernels
         run: python verification/answers/profiling.py "$RUNNER_TEMP/profile"
       - uses: actions/upload-artifact@v4

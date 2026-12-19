@@ -1,10 +1,10 @@
 # FAQE
 
-FAQE 0.3.0 runs eleven classical solvers in one Rust executable. The library, JSON CLI and MCP server share one implementation. The executable runs offline with no Python installation, compiler or quantum credentials. Benchmarks compare results with archived hardware observations where available. No live quantum jobs are submitted.
+FAQE 0.3.1 runs eleven classical solvers in one Rust executable. The library, JSON CLI and MCP server share one implementation. The executable runs offline with no Python installation, compiler or quantum credentials. Benchmarks compare results with archived hardware observations where available. No live quantum jobs are submitted.
 
 ## Install
 
-Download the matching `faqe-0.3.0-macos-15` (Apple Silicon) or `faqe-0.3.0-ubuntu-latest` (Linux x86-64) artifact from [Verify FAQE](https://github.com/mikkokotila/faqe/actions/workflows/test.yml). Unzip and run `chmod +x faqe faqe-mcp`. The `faqe` file alone includes the server. You can also build from the private repository with rustup and Cargo.
+Download the matching `faqe-0.3.1-macos-15` (Apple Silicon) or `faqe-0.3.1-ubuntu-latest` (Linux x86-64) artifact from [Verify FAQE](https://github.com/mikkokotila/faqe/actions/workflows/test.yml). Unzip and run `chmod +x faqe faqe-mcp`. The `faqe` file alone includes the server. You can also build from the private repository with rustup and Cargo.
 
 ```sh
 git clone https://github.com/mikkokotila/faqe.git
@@ -47,9 +47,17 @@ Both `faqe mcp` and `faqe-mcp` serve MCP over standard input and output. Start w
 
 ## Benchmarks
 
-The spin, nitrogen and independent-set comparisons fetch checksum-pinned inputs on first use. Set `FAQE_CACHE` to change the default cache at `~/.cache/faqe`. The full KAIST data download is about 704 MB. Other benchmarks ship with the executable. See [data provenance](src/faqe/data/NOTICE.md).
+The spin, nitrogen, RCS and independent-set comparisons fetch checksum-pinned inputs on first use. Set `FAQE_CACHE` to change the default cache at `~/.cache/faqe`. The full KAIST data download is about 704 MB. Other benchmarks ship with the executable. See [data provenance](src/faqe/data/NOTICE.md).
 
-The RCS benchmark reproduces the sampler on previously computed, platform-specific numerical scores. Its timing excludes contraction. User-supplied circuits run through the Rust circuit solver. For fresh H2 archive contractions, the [separate capture workflow](.github/workflows/rcs.yml) uses the frozen reference. The legacy NumPy and Metal archive backends are outside the Rust executable.
+RCS reads the original H2 QASM and computes every requested probability in Rust. Run `faqe benchmark rcs --width 12` for a quick check. Omit the width for all 60 circuits. The six archives total about 14 MB. The full run can take minutes on Apple Silicon and considerably longer on CPU alone. Both `auto` and `fresh` use fresh contraction. The former `score_replay` option has been removed.
+
+For individual probabilities, use the [Rust interface](rust/circuits/archive.rs). The return value is the uncapped linear XEB weight. Divide by 2ⁿ for the probability.
+
+```rust
+let archive = faqe::rcs::Archive::load(12)?;
+let mut circuit = archive.circuit(0)?;
+let probability = circuit.score(42)? / 4096.0;
+```
 
 ## Verification
 

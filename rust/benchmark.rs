@@ -7,12 +7,12 @@ use serde_json::{json, Value};
 use std::collections::BTreeMap;
 mod data;
 mod discovery;
-use data::fetch;
+pub(crate) use data::fetch;
 
 pub fn benchmark(name: &str, width: Option<usize>, backend: &str) -> Result<Value> {
     ensure!(
         if name == "rcs" {
-            matches!(backend, "auto" | "score_replay")
+            matches!(backend, "auto" | "fresh")
         } else {
             width.is_none() && backend == "auto"
         },
@@ -25,7 +25,7 @@ pub fn benchmark(name: &str, width: Option<usize>, backend: &str) -> Result<Valu
         "knapsack" => pack()?,
         "spin" => spin()?,
         "nitrogen" => nitrogen()?,
-        "rcs" => circuits::replay::benchmark(width)?,
+        "rcs" => circuits::archive::benchmark(width)?,
         "discovery" => {
             json!({"mode":"suite","results":TASKS[6..].iter().map(|t|benchmark(t,None,"auto")).collect::<Result<Vec<_>>>()?})
         }
