@@ -2,7 +2,7 @@
 
 ## Inputs
 
-A complete Boolean truth table with 2ⁿ entries, n from 1 through 12. The public degree bound is 1 through 4. The [kernel](../../src/faqe/native/kernels/polynomial_learning.rs) rejects unsupported lengths. The binding rejects coefficients exceeding the degree promise.
+A complete Boolean truth table with 2ⁿ entries, n from 1 through 12. The public degree bound is 1 through 4. The [kernel](../../src/faqe/native/kernels/polynomial_learning.rs) rejects unsupported lengths. The Rust solver rejects coefficients exceeding the degree promise.
 
 ## Guarantees
 

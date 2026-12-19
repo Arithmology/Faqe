@@ -1,0 +1,364 @@
+"""Run only with the pinned 0.2.4 wheel installed. No imports from the candidate."""
+
+import argparse
+import asyncio
+import gzip
+import json
+import math
+import os
+import platform
+import random
+import statistics
+import subprocess
+import sys
+import tempfile
+import time
+from concurrent.futures import ThreadPoolExecutor
+from importlib.metadata import version
+from pathlib import Path
+
+import faqe
+from faqe.benchmarks import TASKS
+from faqe.circuits.exact import sample
+from faqe.datasets import fetch, lattice
+
+ROOT = Path(__file__).resolve().parents[1]
+BINARY = ROOT / "target/release/faqe"
+
+
+def rcs():
+    """Both executables receive identical callback values on each host."""
+    path = ROOT / f"verification/rcs-{platform.machine()}.json.gz"
+    with gzip.open(path) as f:
+        traces = json.load(f)
+    rows = []
+    for case in traces:
+        stream = iter(case["inputs"])
+
+        def score(word):
+            expected, p = next(stream)
+            assert word == expected
+            return p
+
+        words, stats = sample(score, case["size"], case["seed"], case["count"])
+        assert next(stream, None) is None
+        row = dict(case["row"], words=list(words), selected=list(stats["selected"]))
+        row["local"] = statistics.mean(row["selected"]) - 1
+        assert row["local"] == case["row"]["local"]
+        rows.append(row)
+    return dict(
+        cases=len(rows),
+        calls=sum(r["calls"] for r in rows),
+        local=statistics.mean(r["local"] for r in rows),
+        hardware=statistics.mean(r["hardware"] for r in rows),
+        circuits=rows,
+    )
+
+
+def prepare(task):
+    if task == "independent_set":
+
+        def load(i):
+            for attempt in range(3):
+                try:
+                    return lattice(i)
+                except OSError:
+                    if attempt == 2:
+                        raise
+                    time.sleep(attempt + 1)
+
+        with ThreadPoolExecutor(4) as pool:
+            list(pool.map(load, range(1, 46)))
+    elif task == "nitrogen":
+        for name in ["energies_n2_6-31g.txt", "sqd_energies_d-4M.txt"] + [
+            f"R_16_{i / 10:.2f}_fcidump.txt" for i in range(7, 31)
+        ]:
+            fetch(name)
+    elif task == "spin":
+        fetch("arb_ON_jobs.json")
+    elif task in ("amplitude_estimation", "simon"):
+        faqe.benchmark(task)
+
+
+def process(cmd):
+    # On Linux wait4 includes the Python parent's resident pages inherited
+    # before exec. GNU time spawns the measured command from a small process
+    # and reports that child's peak instead. Keep wait4's precise CPU times.
+    with tempfile.TemporaryFile() as output, tempfile.NamedTemporaryFile() as rss:
+        if sys.platform == "linux":
+            cmd = ["/usr/bin/time", "-o", rss.name, "-f", "%M", "--", *cmd]
+        start = time.perf_counter()
+        pid = os.posix_spawn(
+            str(cmd[0]),
+            list(map(str, cmd)),
+            os.environ,
+            file_actions=[(os.POSIX_SPAWN_DUP2, output.fileno(), 1)],
+        )
+        _, status, usage = os.wait4(pid, 0)
+        elapsed = time.perf_counter() - start
+        assert status == 0, (cmd, status)
+        peak = int(rss.read()) * 1024 if sys.platform == "linux" else usage.ru_maxrss
+        assert peak > 0, (cmd, peak)
+        output.seek(0)
+        out = json.load(output)
+    return out, dict(
+        wall=elapsed,
+        cpu=usage.ru_utime + usage.ru_stime,
+        peak_rss=peak,
+    )
+
+
+def check(old, new, tolerance=1e-10):
+    if isinstance(old, dict):
+        for k, v in old.items():
+            assert k in new, k
+            check(v, new[k], tolerance)
+    elif isinstance(old, (tuple, list)):
+        for a, b in zip(old, new, strict=True):
+            check(a, b, tolerance)
+    elif isinstance(old, float):
+        assert math.isfinite(new) and abs(old - new) <= tolerance, (old, new)
+    else:
+        assert old == new, (old, new)
+
+
+def quality(task, old, new):
+    assert old["cases"] == new["cases"]
+    check(old["hardware"], new["hardware"])
+    if task == "nitrogen":
+        # PySCF targets 1e-9 Eh. Require the Rust mean absolute error to
+        # stay within that numerical tolerance AND never exceed the baseline.
+        assert new["local"] <= old["local"] + 1e-10
+        assert abs(new["local"] - old["local"]) <= 1e-6
+    else:
+        check(old["local"], new["local"])
+    for key in [
+        "random_repaired",
+        "greedy",
+        "reference",
+        "diagnostics",
+        "calls",
+        "shots",
+        "evidence",
+    ]:
+        if key in old:
+            check(old[key], new[key])
+    for key in ["controls", "initial_control"]:
+        if key in old:
+            check(
+                {
+                    k: v
+                    for k, v in old[key].items()
+                    if k not in ["scope", "reference_method"]
+                    and not k.endswith("seconds")
+                },
+                new[key],
+            )
+    if task == "rcs":
+        assert new["cases"] == 60 and new["calls"] == 48497
+        for a, b in zip(old["circuits"], new["circuits"], strict=True):
+            for key in ("n", "index", "words", "selected", "calls", "hardware"):
+                assert a[key] == b[key], key
+    if task == "simon":
+        for a, b in zip(old["runs"], new["runs"], strict=True):
+            check(a["local"], b["local"])
+            check(a["hardware"], b["hardware"])
+
+
+def measure(task, pairs):
+    prepare(task)
+    cmds = dict(
+        python=[sys.executable, "-m", "faqe", "benchmark", task],
+        rust=[BINARY, "benchmark", task],
+    )
+    if task == "rcs":
+        cmds["python"] = [sys.executable, Path(__file__), "--reference-rcs"]
+    if task == "fresh":
+        cmds = dict(
+            python=[sys.executable, "-m", "faqe", "example", "nitrogen"],
+            rust=[BINARY, "example", "nitrogen"],
+        )
+    rng = random.Random(8227)
+    samples = []
+    outputs = {}
+    for _ in range(pairs):
+        row = {}
+        for name in rng.sample(list(cmds), 2):
+            outputs[name], row[name] = process(cmds[name])
+        a, b = outputs["python"], outputs["rust"]
+        if task == "fresh":
+            assert -110 < b["energy_hartree"] <= a["energy_hartree"] + 1e-9
+        else:
+            quality(task, a, b)
+        samples.append(row)
+        print(task, len(samples), row, file=sys.stderr, flush=True)
+    summary = {}
+    for key in ["cpu", "wall", "peak_rss"]:
+        summary[key] = {
+            name: statistics.median(r[name][key] for r in samples) for name in cmds
+        }
+    field = "energy_hartree" if task == "fresh" else "local"
+    return dict(
+        task=task,
+        results={k: v[field] for k, v in outputs.items()},
+        cases=a.get("cases", 1),
+        summary=summary,
+        pairs=samples,
+        regressions=[k for k, v in summary.items() if v["rust"] > v["python"]],
+    )
+
+
+def audit():
+    from mcp import ClientSession, StdioServerParameters
+    from mcp.client.stdio import stdio_client
+    from performance import capture
+
+    from faqe import chemistry
+
+    async def verify():
+        params = StdioServerParameters(command=str(BINARY), args=["mcp"])
+        async with stdio_client(params) as (r, w), ClientSession(r, w) as c:
+            await c.initialize()
+            assert {t.name for t in (await c.list_tools()).tools} == {
+                "catalog",
+                "example",
+                "solve",
+                "benchmark",
+            }
+            catalog = (await c.call_tool("catalog", {})).structuredContent
+            check(faqe.catalog(), catalog)
+            for name, req in catalog["examples"].items():
+                result = await c.call_tool("solve", {"request": req})
+                assert not result.isError, (name, result.content)
+                if name != "nitrogen":
+                    check(faqe.solve(req), result.structuredContent)
+                else:
+                    assert -110 < result.structuredContent["energy_hartree"] < -108
+            invalid = await c.call_tool(
+                "solve", {"request": dict(task="maxcut", n=True, edges=[])}
+            )
+            assert invalid.isError
+            bench = await c.call_tool("benchmark", {"task": "backtracking"})
+            assert bench.structuredContent["hardware"] is None
+            sample_result = await c.call_tool("example", {"task": "rcs"})
+            check(faqe.example("rcs"), sample_result.structuredContent)
+
+    asyncio.run(verify())
+
+    def native(*args):
+        return json.loads(subprocess.check_output([BINARY, *args]))
+
+    assert len(native("example")) == 11
+    # Fixed bond data isolates selected CI from the choice of fresh orbitals.
+    energy = native("benchmark", "nitrogen")["energies"]
+    delta = []
+    for i, x in enumerate(energy, 7):
+        bond = i / 10
+        y = chemistry.nitrogen(bond, fetch(f"R_16_{bond:.2f}_fcidump.txt"))[
+            "energy_hartree"
+        ]
+        check(y, x, 1e-9)
+        delta.append(abs(y - x))
+    print("Maximum energy difference", max(delta), flush=True)
+
+    # Reuse a single native server for differential tests on API inputs.
+    with subprocess.Popen(
+        [BINARY, "mcp"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True
+    ) as server:
+
+        def solve(req):
+            call = dict(
+                jsonrpc="2.0",
+                id=2,
+                method="tools/call",
+                params=dict(name="solve", arguments=dict(request=req)),
+            )
+            print(json.dumps(call), file=server.stdin, flush=True)
+            result = json.loads(server.stdout.readline())["result"]
+            assert not result["isError"], result
+            return result["structuredContent"]
+
+        try:
+            import inspect
+
+            from faqe import discovery
+
+            for name in TASKS[6:]:
+                fn = getattr(discovery, name)
+                cases = capture(name)
+                for args in cases:
+                    req = dict(
+                        task=name, **dict(inspect.signature(fn).bind(*args).arguments)
+                    )
+                    req = json.loads(json.dumps(req, default=lambda v: v.tolist()))
+                    if name == "simon" and req["shots"] > 4096:
+                        # The archive uses 8200 draws. The public API caps a
+                        # request at 4096. Check full batches in quality().
+                        req["shots"] = 4096
+                    check(faqe.solve(req), solve(req))
+                print(name, len(cases), "checked", flush=True)
+            rng = random.Random(741)
+            for n in range(2, 12):
+                edges = [
+                    [i, j] for i in range(n) for j in range(i) if rng.random() < 0.5
+                ]
+                for req in (
+                    dict(
+                        task="maxcut",
+                        n=n,
+                        edges=[[*e, rng.choice([0, 1, -1, 2, -3])] for e in edges],
+                        shots=131,
+                        seed=n,
+                    ),
+                    dict(task="independent_set", n=n, edges=edges, seed=n),
+                ):
+                    check(faqe.solve(req), solve(req))
+            for family in ["clique", "cycle", "pairs"]:
+                for n in (4, 8, 12, 128):
+                    req = dict(task="rcs", family=family, n=n, shots=20, seed=10)
+                    check(faqe.solve(req), solve(req))
+            for i in range(100):
+                n = rng.randrange(2, 7)
+                gates = []
+                for _ in range(rng.randrange(20)):
+                    q, b = rng.sample(range(n), 2)
+                    if rng.random() < 0.3:
+                        gates.append(dict(q=q, other=b, d=[1, rng.randint(0, 2)]))
+                    else:
+                        gates.append(dict(q=q, a=[1, 0], b=[1, rng.randint(0, 2)]))
+                req = dict(
+                    task="rcs",
+                    n=n,
+                    gates=gates,
+                    shots=10,
+                    seed=i,
+                    cells=rng.choice([0, 5, 65536]),
+                )
+                assert faqe.solve(req)["counts"] == solve(req)["counts"]
+        finally:
+            server.stdin.close()
+
+
+if __name__ == "__main__":
+    assert version("faqe") == "0.2.4"
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--reference-rcs", action="store_true")
+    parser.add_argument("--audit", action="store_true")
+    parser.add_argument("--pairs", type=int, default=5)
+    parser.add_argument("--out", type=Path, default=Path("standalone.json"))
+    parser.add_argument("tasks", nargs="*")
+    args = parser.parse_args()
+    if args.reference_rcs:
+        print(json.dumps(rcs()))
+    elif args.audit:
+        audit()
+    else:
+        report = dict(system=platform.system(), machine=platform.machine(), tasks=[])
+        for task in args.tasks or [*TASKS, "fresh"]:
+            report["tasks"].append(measure(task, args.pairs))
+            args.out.write_text(json.dumps(report, indent=2, allow_nan=False))
+        failures = [
+            (r["task"], r["regressions"]) for r in report["tasks"] if r["regressions"]
+        ]
+        if failures:
+            raise SystemExit(f"Regressions against 0.2.4 {failures}")

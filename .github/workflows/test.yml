@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install Kani for verification only
         run: |
           cargo install --locked kani-verifier --version '=0.68.0'
@@ -33,20 +33,44 @@ jobs:
           - os: macos-15
             python: "3.13"
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 55
     env:
       OMP_NUM_THREADS: "1"
       OPENBLAS_NUM_THREADS: "1"
       VECLIB_MAXIMUM_THREADS: "1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
-      - run: python -m pip install build
-      - run: python -m build --wheel
-      - run: python -m pip install "$(echo dist/*.whl)[agent,test]"
-      - run: ruff check src tests verification && ruff format --check src tests verification
+      - name: Build and verify the standalone executables
+        run: |
+          cargo fmt --all --check
+          cargo test --release --locked
+          cargo build --release --locked
+          mkdir -p "$RUNNER_TEMP/empty"
+          cd "$RUNNER_TEMP/empty"
+          PATH="$PWD" "$GITHUB_WORKSPACE/target/release/faqe" example > examples.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: faqe-0.3.0-${{ matrix.os }}
+          path: |
+            target/release/faqe
+            target/release/faqe-mcp
+      - name: Check out the frozen Python verifier
+        uses: actions/checkout@v5
+        with:
+          ref: d010f2b2434515736edf937c1d6b72874dc4480c
+          path: reference
+          persist-credentials: false
+      - run: python -m pip install './reference[agent,test]'
+      - run: ruff check tests verification && ruff format --check tests verification
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/faqe/compact
+          key: faqe-kaist-${{ hashFiles('src/faqe/data/packed.json') }}
+      - name: Check the native solver, CLI and agent against the Python oracle
+        run: python verification/standalone.py --audit
       - name: Profile answer preparation and native kernels
         run: python verification/answers/profiling.py "$RUNNER_TEMP/profile"
       - uses: actions/upload-artifact@v4
@@ -72,22 +96,16 @@ jobs:
         with:
           name: answers-${{ matrix.os }}
           path: answers*.json
-      - uses: actions/upload-artifact@v4
-        with:
-          name: faqe-wheel-${{ matrix.os }}
-          path: dist/*.whl
-      - name: Check out the frozen 0.2.3 reference
-        uses: actions/checkout@v4
-        with:
-          ref: eeaed26dcf543536f29bee8924c504732695c840
-          path: reference
-          persist-credentials: false
-      - name: Compare all nine migrations with the installed wheel
-        run: python verification/migration.py reference/src --scores verification/rcs-$(uname -m).json.gz > migration.json
+      - name: Compare eleven benchmarks and fresh chemistry in paired processes
+        run: |
+          if [[ "$RUNNER_OS" == Linux && ! -x /usr/bin/time ]]; then
+            sudo apt-get update && sudo apt-get install -y time
+          fi
+          python verification/standalone.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: replay-${{ matrix.os }}
+          name: standalone-${{ matrix.os }}
           path: |
             discovery.json
-            migration.json
+            standalone.json

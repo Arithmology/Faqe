@@ -1,13 +1,28 @@
 [package]
 name = "faqe"
-version = "0.2.4"
+version = "0.3.0"
 edition = "2021"
 publish = false
+default-run = "faqe"
 
 [lib]
-name = "_kernels"
 path = "rust/lib.rs"
-crate-type = ["cdylib"]
+
+[[bin]]
+name = "faqe"
+path = "rust/main.rs"
+
+[[bin]]
+name = "faqe-mcp"
+path = "rust/mcp.rs"
 
 [dependencies]
-pyo3 = { version = "=0.27.2", features = ["extension-module", "abi3-py311"] }
+anyhow = "1"
+flate2 = "1"
+libm = "0.2"
+nalgebra = { version = "0.34", default-features = false, features = ["std"] }
+num = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.10"
+ureq = { version = "3", features = ["platform-verifier"] }

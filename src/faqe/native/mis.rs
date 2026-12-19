@@ -4,7 +4,7 @@
 // ensure that the sampler never receives the observations or exact solution.
 #[allow(dead_code)]
 #[path = "baseline.rs"]
-mod engine;
+pub(crate) mod engine;
 #[path = "kernels/independent_set.rs"]
 mod independent_set;
 
@@ -63,26 +63,84 @@ fn shot(a: Mask, seed: u64) -> Mask {
     }
     ans
 }
-// Exact independent optimum by column DP. No neighboring bits within or between columns.
-fn optimum(a: Mask, patterns: &[Vec<(usize, usize, u8)>]) -> u8 {
-    let mut dp = [0u8; 2048];
-    let mut prev = 0;
-    for col in a {
-        let p = &patterns[prev];
-        let mut next = [0u8; 2048];
-        for &(s, _, cost) in &patterns[col as usize] {
-            let mut best = 0;
-            for &(t, block, _) in p {
-                if s & block == 0 {
-                    best = best.max(dp[t]);
-                }
+// Exactly 233 independent 11-bit columns fit into four machine words.
+// Bucket predecessors by score. The empty predecessor ensures that no
+// transition can lose more than six (the largest independent column).
+pub(crate) struct Patterns {
+    feasible: Vec<Vec<(u8, u8)>>,
+    compatible: Vec<[u64; 4]>,
+}
+pub(crate) fn patterns() -> Patterns {
+    let masks: Vec<_> = (0..2048usize).filter(|s| s & (s << 1) == 0).collect();
+    let mut compatible = vec![[0u64; 4]; masks.len()];
+    let mut feasible = vec![vec![]; 2048];
+    for (i, &s) in masks.iter().enumerate() {
+        for (j, &t) in masks.iter().enumerate() {
+            if s & (t | (t << 1) | (t >> 1)) == 0 {
+                compatible[i][j / 64] |= 1 << (j % 64)
             }
-            next[s] = best + cost;
         }
-        dp = next;
-        prev = col as usize;
+        for (col, set) in feasible.iter_mut().enumerate() {
+            if s & !col == 0 {
+                set.push((i as u8, s.count_ones() as u8))
+            }
+        }
     }
-    patterns[prev].iter().map(|&(s, _, _)| dp[s]).max().unwrap()
+    Patterns {
+        feasible,
+        compatible,
+    }
+}
+fn optimum(a: Mask, patterns: &Patterns) -> u8 {
+    let mut scores = [[0u64; 4]; 7];
+    scores[0][0] = 1;
+    let mut best = 0u8;
+    for col in a {
+        let mut next = [[0u64; 4]; 7];
+        let mut high = best;
+        for &(i, cost) in &patterns.feasible[col as usize] {
+            let [a, b, c, d] = patterns.compatible[i as usize];
+            let mut s = best;
+            loop {
+                let [p, q, r, t] = scores[s as usize % 7];
+                if (a & p) | (b & q) | (c & r) | (d & t) != 0 {
+                    break;
+                }
+                s -= 1;
+            }
+            s += cost;
+            // Lower scores are dominated by the empty current column.
+            if s < best {
+                continue;
+            }
+            high = high.max(s);
+            next[s as usize % 7][i as usize / 64] |= 1 << (i % 64);
+        }
+        scores = next;
+        best = high;
+    }
+    best
+}
+#[allow(dead_code)]
+pub(crate) fn compare(
+    data: &[u8],
+    i: usize,
+    patterns: &Patterns,
+    mut record: impl FnMut(u32, u32, u32, u32),
+) {
+    for (j, p) in data.chunks_exact(72).enumerate() {
+        let a = bits(p);
+        if count(a) == 0 {
+            continue;
+        }
+        let x = shot(a, 20261217 + (i as u64) * 1000000 + j as u64);
+        record(
+            optimum(a, patterns) as u32,
+            count(repair(a, x)),
+            count(repair(a, bits(&p[36..]))),
+            count(repair(a, [0; 18])),
+        );
+    }
 }
 fn main() {
     if std::env::args().nth(1).as_deref() == Some("timed") {
@@ -105,14 +163,7 @@ fn main() {
         return;
     }
 
-    let patterns: Vec<Vec<_>> = (0..2048usize)
-        .map(|avail| {
-            (0..2048usize)
-                .filter(|&s| s & !avail == 0 && s & (s << 1) == 0)
-                .map(|s| (s, s | s << 1 | s >> 1, s.count_ones() as u8))
-                .collect()
-        })
-        .collect();
+    let patterns = patterns();
     if std::env::args().nth(1).as_deref() == Some("optimal") {
         let start = Instant::now();
         let mut total = 0u64;
@@ -168,4 +219,47 @@ fn main() {
             .unwrap();
         }
     }
+}
+
+#[test]
+fn compare_column_dp() {
+    let packed = patterns();
+    fn scalar(a: Mask, patterns: &[Vec<(usize, usize, u8)>]) -> u8 {
+        let mut dp = [0u8; 2048];
+        let mut prev = 0;
+        for col in a {
+            let p = &patterns[prev];
+            let mut next = [0u8; 2048];
+            for &(s, _, cost) in &patterns[col as usize] {
+                let mut best = 0;
+                for &(t, block, _) in p {
+                    if s & block == 0 {
+                        best = best.max(dp[t]);
+                    }
+                }
+                next[s] = best + cost;
+            }
+            dp = next;
+            prev = col as usize;
+        }
+        patterns[prev].iter().map(|&(s, _, _)| dp[s]).max().unwrap()
+    }
+    let patterns: Vec<Vec<_>> = (0..2048usize)
+        .map(|avail| {
+            (0..2048usize)
+                .filter(|&s| s & !avail == 0 && s & (s << 1) == 0)
+                .map(|s| (s, s | s << 1 | s >> 1, s.count_ones() as u8))
+                .collect()
+        })
+        .collect();
+
+    let mut x = 741u64;
+    for _ in 0..256 {
+        let board = std::array::from_fn(|_| {
+            x = x.wrapping_mul(6364136223846793005).wrapping_add(1);
+            (x >> 53) as u16
+        });
+        assert_eq!(optimum(board, &packed), scalar(board, &patterns));
+    }
+    assert_eq!(optimum([2047; 18], &packed), 54)
 }
