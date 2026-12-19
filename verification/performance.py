@@ -96,6 +96,7 @@ def measure(run, old, new):
     while True:
         t = thread_time_ns()
         for _ in range(repeats):
+            run(old)
             run(new)
         if thread_time_ns() - t >= 5_000_000:
             break
@@ -128,6 +129,7 @@ def measure(run, old, new):
             cpu_ms=median(cpu) / 1e6,
             peak_bytes=peak,
             wall_ms=[round(t / 1e6, 6) for t in wall],
+            cpu_samples_ms=[round(t / 1e6, 6) for t in cpu],
         )
 
     return dict(baseline=metrics(old), candidate=metrics(new))

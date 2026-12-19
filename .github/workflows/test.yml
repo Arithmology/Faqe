@@ -59,7 +59,6 @@ jobs:
       - run: python -m pytest -q
       - run: cd "$RUNNER_TEMP" && faqe example
       - name: Replay pinned discovery benchmarks
-        if: matrix.os == 'ubuntu-latest'
         run: python verification/discovery.py > discovery.json
       - name: Check division-free normalization against fused division
         if: matrix.os == 'macos-15'
@@ -74,12 +73,21 @@ jobs:
           name: answers-${{ matrix.os }}
           path: answers*.json
       - uses: actions/upload-artifact@v4
-        if: matrix.os == 'ubuntu-latest'
         with:
-          name: discovery-report
-          path: discovery.json
-      - uses: actions/upload-artifact@v4
-        if: matrix.os == 'ubuntu-latest'
-        with:
-          name: faqe-wheel
+          name: faqe-wheel-${{ matrix.os }}
           path: dist/*.whl
+      - name: Check out the frozen 0.2.3 reference
+        uses: actions/checkout@v4
+        with:
+          ref: eeaed26dcf543536f29bee8924c504732695c840
+          path: reference
+          persist-credentials: false
+      - name: Compare all nine migrations with the installed wheel
+        run: python verification/migration.py reference/src --scores verification/rcs-$(uname -m).json.gz > migration.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: replay-${{ matrix.os }}
+          path: |
+            discovery.json
+            migration.json

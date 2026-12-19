@@ -1,8 +1,11 @@
 """Simulate the measured observable directly. Bit i has integer weight 2**i."""
 
-from math import atan2, comb, hypot, pi, sin
+from math import atan2, comb, hypot, pi
 
 import numpy as np
+
+from . import _kernels
+from ._kernels import or_draw as _or_draw
 
 
 def _width(table):
@@ -15,24 +18,7 @@ def _width(table):
 def polynomial_learning(table, degree):
     """Fuse all finite differences of the phase into byte-parallel XORs."""
     n = _width(table)
-    # Byte S ends at D_S f(0). For the highest residual degree this is
-    # precisely the BV bit for any choice of the last variable in S.
-    # A full butterfly also checks the degree promise on every entry.
-    phase = int.from_bytes(bytes(table), "little")
-    for j in range(n):
-        step = 1 << j
-        lower = int.from_bytes(
-            (b"\x01" * step + bytes(step)) * (len(table) >> (j + 1)), "little"
-        )
-        phase ^= (phase & lower) << (8 * step)
-    coefficients = phase.to_bytes(len(table), "little")
-    terms = []
-    i = coefficients.find(b"\x01")
-    while i != -1:
-        if i.bit_count() > degree:
-            raise ValueError("Function exceeds the requested degree")
-        terms.append(i)
-        i = coefficients.find(b"\x01", i + 1)
+    terms = _kernels.polynomial_learning(bytes(table), degree)
     # Logical circuit budget, distinct from work in the fused simulation.
     queries = sum(comb(n, j) << j for j in range(min(n, degree)))
     return dict(terms=terms, phase_queries=queries, constant_reads=1)
@@ -88,31 +74,15 @@ def _period(n, samples):
     return candidate
 
 
-def _support_word(rank, pivot, period):
-    # Insert the dependent bit at the lowest set position. Higher bits
-    # alone determine its parity, so these words are in ascending order.
-    low = rank & (pivot - 1)
-    word = ((rank - low) << 1) | low
-    return word | (pivot if (word & period).bit_count() & 1 else 0)
-
-
 def simon(table, shots, seed):
     n, period = _simon_support(table)
     size = len(table) >> bool(period)
     # Use the same uniform variates as inverse-CDF sampling on the full law.
     rng = np.random.default_rng(seed)
-    pivot = period & -period
     samples = []
     for start in range(0, shots, 512):
-        ranks = (rng.random(min(512, shots - start)) * size).astype(np.int64)
-        if not period:
-            samples.extend(ranks.tolist())
-        elif len(ranks) < 64:
-            samples.extend(_support_word(i, pivot, period) for i in ranks.tolist())
-        else:
-            ranks += ranks - (ranks & (pivot - 1))
-            ranks |= (np.bitwise_count(ranks & period).astype(np.int64) & 1) * pivot
-            samples.extend(ranks.tolist())
+        draws = rng.random(min(512, shots - start))
+        samples.extend(_kernels.simon(draws.tobytes(), size, period))
     # The decoder only receives observed equations. Never return the
     # support parameter when the sample is underdetermined.
     candidate = _period(n, samples)
@@ -121,47 +91,10 @@ def simon(table, shots, seed):
     return dict(period=candidate, samples=samples, oracle_queries=shots)
 
 
-def _or_mask(table, n):
-    """Each high half either copies the low half or is saturated."""
-    data = bytes(table)
-    if data[0]:
-        raise ValueError("Empty pool must be negative")
-    mask = 0
-    for j in range(n):
-        bit = 1 << j
-        if data[bit]:
-            if data.count(1, bit, 2 * bit) != bit:
-                raise ValueError("Not a pooled OR table")
-            mask |= bit
-        elif data[bit : 2 * bit] != data[:bit]:
-            raise ValueError("Not a pooled OR table")
-    return mask
-
-
-def _or_draw(active, u):
-    """Inverse CDF of the exact OR phase spectrum without a Walsh vector."""
-    k = active.bit_count()
-    if not k:
-        return 0
-    # Every nonempty subset has mass 4 / 4**k. Subtract the width of
-    # the zero bin in these units before expanding the ordinal.
-    scale = 1 << (2 * k - 2)
-    rank = int(u * scale) - scale + (1 << k)
-    if rank <= 0:
-        return 0
-    draw = 0
-    while rank:
-        if rank & 1:
-            draw |= active & -active
-        active &= active - 1
-        rank >>= 1
-    return draw
-
-
 def group_testing(table, shots, seed):
     """Sample OR phases on demand and restrict the pool after empty draws."""
     n = _width(table)
-    mask = _or_mask(table, n)
+    mask = _kernels.group_testing(bytes(table))
     rng = np.random.default_rng(seed)
     remaining = pool = len(table) - 1
     used = checks = 0
@@ -201,53 +134,14 @@ def amplitude_estimation(amplitudes, good, bits):
     if not (a or b):
         raise ValueError("Zero state")
     size = 1 << bits
-    middle = size // 2
     t = size * (atan2(a, b) / pi)
-    # Sum the geometric series for each phase bin. Both eigenphases
-    # give the same distribution after folding. Avoid 0/0 on the grid.
-    offset = t - round(t)
-    if abs(offset) < 1e-14:
-        folded = [0.0] * (middle + 1)
-        folded[round(t)] = 1.0
-    else:
-        numerator = sin(pi * offset) / size
-        step = pi / size
-        if size <= 32:
-            folded = [(numerator / sin(step * (t - k))) ** 2 for k in range(middle + 1)]
-            for k in range(1, middle):
-                folded[k] += (numerator / sin(step * (t + k))) ** 2
-        else:
-            bins = np.arange(middle + 1)
-            mass = (numerator / np.sin(step * (t - bins))) ** 2
-            mass[1:-1] += (numerator / np.sin(step * (t + bins[1:-1]))) ** 2
-            folded = mass.tolist()
-    values = (np.sin((pi / size) * np.arange(middle + 1)) ** 2).tolist()
+    values, folded = _kernels.amplitude_estimation(size, t, t - round(t))
     return dict(
         estimate=values[folded.index(max(folded))],
         values=values,
         probabilities=folded,
         grover_steps=size - 1,
     )
-
-
-def _response(children, weight):
-    """Truncated return series of one reflecting star. See docs/DISCOVERY.md."""
-    a = weight * children
-    num = a.copy()
-    num[1:] += a[:-1]
-    num[0] += 1
-    num[1] -= 1
-    den = a
-    den[1:] -= den[:-1]
-    den[:2] += 1
-    # Invert the causal series by doubling the known prefix. No dense
-    # linear system or repeated time evolution of the descendant trees.
-    inv = np.array([1.0 / den[0]])
-    while len(inv) < len(den):
-        m = len(inv)
-        error = np.convolve(den[: 2 * m], inv)[m : 2 * m]
-        inv = np.concatenate((inv, -np.convolve(error, inv)[:m]))
-    return np.convolve(num, inv)[: len(den)].copy()
 
 
 class _Walk:
@@ -309,9 +203,10 @@ class _Walk:
             result[0] = 1
             if not shape:
                 result[1::2] = -2
+            result = result.tobytes()
         else:
             a, b = self.pairs[shape]
-            result = _response(self.response(a) + self.response(b), weight)
+            result = _kernels.backtracking(self.response(a), self.response(b), weight)
         if weight == 1:
             self.series[shape] = result
         return result
@@ -324,7 +219,7 @@ class _Walk:
             return 1 - 1 / (1 + 2 * depth)
         key = shape, depth
         if key not in self.probabilities:
-            p = float(self.weights @ self.response(shape, depth))
+            p = float(self.weights @ np.frombuffer(self.response(shape, depth)))
             if not -1e-10 <= p <= 1 + 1e-10:
                 raise ArithmeticError("Invalid walk probability")
             self.probabilities[key] = min(1.0, max(0.0, p))

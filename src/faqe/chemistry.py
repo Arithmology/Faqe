@@ -1,10 +1,11 @@
-import itertools
 from contextlib import nullcontext
 
 import numpy as np
 from pyscf import ao2mo, lib
 from pyscf.fci import selected_ci
 from pyscf.tools import fcidump
+
+from . import _kernels
 
 
 def choose(data, limit=160):
@@ -17,22 +18,10 @@ def choose(data, limit=160):
     eps = np.diag(data["H1"]).copy()
     for i in range(count):
         eps += 2 * np.diag(eri[:, :, i, i]) - np.diag(eri[:, i, i, :])
-    occ = range(count)
-    empty = range(count, m)
-    hf = (1 << count) - 1
-    singles = [hf ^ (1 << i) ^ (1 << a) for i in occ for a in empty]
-    doubles = []
-    for i, j in itertools.combinations(occ, 2):
-        for a, b in itertools.combinations(empty, 2):
-            amp = abs(eri[a, i, b, j] - eri[b, i, a, j]) / (
-                0.01 + abs(eps[i] + eps[j] - eps[a] - eps[b])
-            )
-            doubles.append((amp, hf ^ (1 << i) ^ (1 << j) ^ (1 << a) ^ (1 << b)))
+    # Only virtual/occupied pairs enter the same-spin double ranking.
+    block = eri[count:, :count, count:, :count]
     strings = np.array(
-        sorted(
-            ([hf] + singles + [v for amp, v in sorted(doubles, reverse=True)])[:limit]
-        ),
-        dtype=np.int64,
+        _kernels.nitrogen(eps.tolist(), block.tobytes(), limit), dtype=np.int64
     )
     assert len(set(strings)) == limit and all(
         int(v).bit_count() == count for v in strings

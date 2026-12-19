@@ -1,0 +1,13 @@
+[package]
+name = "faqe"
+version = "0.2.4"
+edition = "2021"
+publish = false
+
+[lib]
+name = "_kernels"
+path = "rust/lib.rs"
+crate-type = ["cdylib"]
+
+[dependencies]
+pyo3 = { version = "=0.27.2", features = ["extension-module", "abi3-py311"] }

@@ -13,19 +13,7 @@ KERNELS = Path(native.__file__).parent / "kernels"
 CONTRACTS = ROOT / "verification/contracts"
 SPECS = ROOT / "docs/algorithms"
 
-# Frozen pre-standard tasks. Remove names on migration. Never add new names.
-LEGACY = {
-    "knapsack",
-    "spin",
-    "nitrogen",
-    "rcs",
-    "backtracking",
-    "polynomial_learning",
-    "simon",
-    "amplitude_estimation",
-    "group_testing",
-}
-REQUIRED = set(TASKS) - LEGACY
+REQUIRED = set(TASKS)
 
 
 def test_inventory(tmp_path):
@@ -39,6 +27,7 @@ def test_inventory(tmp_path):
             [
                 "rustc",
                 "--edition=2021",
+                "--crate-type=lib",
                 "-Funsafe-code",
                 "--emit=dep-info,metadata",
                 "--out-dir",

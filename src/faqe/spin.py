@@ -1,20 +1,11 @@
 import numpy as np
 
+from . import _kernels
+
 
 def simulation(n, times):
-    # Jordan-Wigner covariance evolution in the rotated basis. Start with all spins up.
-    a = np.zeros((2 * n, 2 * n))
-    c = np.zeros_like(a)
-    for i in range(n):
-        c[2 * i, 2 * i + 1] = 1.0
-        a[2 * i, 2 * i + 1] = 0.4
-        a[2 * i + 1, (2 * i + 2) % (2 * n)] = 2 if i < n - 1 else -2
-    a -= a.T.copy()
-    c -= c.T.copy()
-    w, v = np.linalg.eigh(1j * a)
-    rot = ((v[None] * np.exp(-1j * times[:, None, None] * w)) @ v.conj().T).real
-    assert np.max(abs(rot @ rot.transpose(0, 2, 1) - np.eye(2 * n))) < 1e-10
-    return np.einsum("tij,tij->t", rot[:, ::2, :] @ c, rot[:, 1::2, :]) / n
+    """Propagate the independent Majorana rotation blocks in the even sector."""
+    return np.asarray(_kernels.spin(n, times.tolist()))
 
 
 def exact(n, times):

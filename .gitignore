@@ -7,3 +7,6 @@ __pycache__/
 build/
 dist/
 .DS_Store
+
+/target/
+/src/faqe/_kernels*.so

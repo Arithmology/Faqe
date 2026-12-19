@@ -1,10 +1,10 @@
 [build-system]
-requires = ["hatchling>=1.26"]
-build-backend = "hatchling.build"
+requires = ["maturin>=1.9,<2"]
+build-backend = "maturin"
 
 [project]
 name = "faqe"
-version = "0.2.3"
+dynamic = ["version"]
 description = "Classical solvers and reproducible comparisons with archived quantum experiments"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -18,8 +18,10 @@ test = ["pytest>=8", "ruff>=0.11"]
 faqe = "faqe.cli:main"
 faqe-mcp = "faqe.server:main"
 
-[tool.hatch.build.targets.wheel]
-packages = ["src/faqe"]
+[tool.maturin]
+module-name = "faqe._kernels"
+python-source = "src"
+strip = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

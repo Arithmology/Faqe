@@ -1,5 +1,7 @@
 import numpy as np
 
+from . import _kernels
+
 try:
     from math import fma
 except ImportError:  # Python 3.11 and 3.12 on Linux and macOS
@@ -15,16 +17,14 @@ def density(v, w, b):
 
 
 def repair(x, v, w, b):
-    out = np.zeros_like(x)
-    avail = np.tile(b, (len(x), 1))
     order = density(v, w, b)
-    for take in [1, 0]:
-        for i in order:
-            good = (x[:, i] == take) & (avail >= w[:, i]).all(axis=1)
-            avail -= good[:, None] * w[:, i]
-            out[good, i] = 1
-    assert (out @ w.T <= b).all()
-    return out
+    packed = _kernels.knapsack(
+        x.astype(np.uint8, copy=False).tobytes(),
+        w.T.astype(np.uint64, copy=False).tobytes(),
+        b.tolist(),
+        order.tolist(),
+    )
+    return np.frombuffer(packed, dtype=np.uint8).reshape(x.shape)
 
 
 def metrics(x, v, w, b):
