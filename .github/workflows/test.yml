@@ -83,8 +83,9 @@ jobs:
           path: reference
           persist-credentials: false
       - name: Compare all nine migrations with the installed wheel
-        run: python verification/migration.py reference/src --scores verification/rcs.json.gz > migration.json
+        run: python verification/migration.py reference/src --scores verification/rcs-$(uname -m).json.gz > migration.json
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: replay-${{ matrix.os }}
           path: |

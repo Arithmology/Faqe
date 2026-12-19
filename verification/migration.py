@@ -143,7 +143,7 @@ def circuits(directory):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("baseline", type=Path)
-    parser.add_argument("--scores", type=Path)
+    parser.add_argument("--scores", type=Path, required=True)
     parser.add_argument("--scores-only", action="store_true")
     args = parser.parse_args()
     base = previous(args.baseline.resolve())
@@ -155,12 +155,20 @@ if __name__ == "__main__":
         assert report["walk"]["changed"] == 0
         report["quality"], results = archives(base)
         report["solvers"].extend(results)
-    if args.scores:
-        report["solvers"].append(circuits(args.scores))
-    assert report["solvers"]
+    report["solvers"].append(circuits(args.scores))
+    report["scores"] = args.scores.name
+    regressions = []
     for row in report["solvers"]:
         new = row["candidate"]
         if row["task"] == "backtracking":
             new["buffer_bytes"] = 512 * 8
         new["accounted_bytes"] = new["peak_bytes"] + new.get("buffer_bytes", 0)
+        old = row["baseline"]
+        if new["accounted_bytes"] > old["peak_bytes"]:
+            regressions.append(f"{row['task']} working memory")
+        if new["cpu_ms"] > old["cpu_ms"]:
+            regressions.append(f"{row['task']} median CPU time")
+    report["regressions"] = regressions
     print(json.dumps(report, indent=2, allow_nan=False))
+    if regressions:
+        raise SystemExit("Regression against 0.2.3 in " + ", ".join(regressions))
