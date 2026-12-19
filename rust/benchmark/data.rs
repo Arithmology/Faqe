@@ -38,7 +38,7 @@ fn store(path: &std::path::Path, bytes: &[u8]) -> Result<()> {
     }
     Ok(result?)
 }
-pub(super) fn fetch(name: &str) -> Result<Vec<u8>> {
+pub(crate) fn fetch(name: &str) -> Result<Vec<u8>> {
     static DATA: OnceLock<BTreeMap<String, Source>> = OnceLock::new();
     let data = DATA.get_or_init(|| {
         serde_json::from_str(include_str!("../../src/faqe/data/sources.json")).unwrap()

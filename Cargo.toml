@@ -1,6 +1,6 @@
 [package]
 name = "faqe"
-version = "0.3.0"
+version = "0.3.1"
 edition = "2021"
 publish = false
 default-run = "faqe"
@@ -26,3 +26,13 @@ serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 sha2 = "0.10"
 ureq = { version = "3", features = ["platform-verifier"] }
+pulp = "0.22"
+bytemuck = "1"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+wgpu = { version = "26", default-features = false, features = ["std", "metal", "wgsl"] }
+pollster = "0.4"
+
+[[example]]
+name = "rcs-audit"
+path = "verification/rcs.rs"

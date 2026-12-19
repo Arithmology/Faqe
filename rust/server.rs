@@ -13,7 +13,7 @@ fn tools() -> Value {
         {"name":"catalog","description":"Request schema and eleven runnable examples","inputSchema":{"type":"object","properties":{},"additionalProperties":false}},
         {"name":"example","description":"Run an offline example","inputSchema":{"type":"object","properties":{"task":{"enum":TASKS,"type":"string"}},"required":["task"],"additionalProperties":false}},
         {"name":"solve","description":"Run a supplied FAQE instance","inputSchema":{"type":"object","$defs":defs,"properties":{"request":request},"required":["request"],"additionalProperties":false}},
-        {"name":"benchmark","description":"Compare against pinned benchmarks. Some datasets download on first use.","inputSchema":{"type":"object","properties":{"task":{"type":"string","enum":tasks},"width":{"type":["integer","null"]},"backend":{"enum":["auto","score_replay"]}},"required":["task"],"additionalProperties":false}}
+        {"name":"benchmark","description":"Compare against pinned benchmarks. Some datasets download on first use.","inputSchema":{"type":"object","properties":{"task":{"type":"string","enum":tasks},"width":{"type":["integer","null"]},"backend":{"enum":["auto","fresh"]}},"required":["task"],"additionalProperties":false}}
     ]})
 }
 fn call(p: &Value) -> Result<Value> {

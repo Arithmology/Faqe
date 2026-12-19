@@ -4,10 +4,11 @@ use num::{BigInt as I, BigUint as U, Complex, Integer, One, Zero};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashMap};
+pub mod archive;
 mod contraction;
 mod phase;
-pub mod replay;
 mod ring;
+mod sampler;
 
 #[derive(Debug, Deserialize, Clone)]
 #[serde(untagged, deny_unknown_fields)]
