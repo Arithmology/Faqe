@@ -4,7 +4,7 @@ Run eleven workloads on a laptop. Six compare classical solvers with archived qu
 
 ## Install
 
-Use Python 3.11–3.13 on Linux or macOS with access to this private repository.
+Use Python 3.11–3.13 on Linux or macOS. Source builds require Cargo and a recent Rust toolchain. The platform wheels include the compiled Python extension.
 
 ```sh
 git clone https://github.com/mikkokotila/faqe.git
@@ -15,7 +15,7 @@ python -m pip install '.[agent]'
 faqe example
 ```
 
-With a wheel, install it directly using `python -m pip install './faqe-0.2.3-py3-none-any.whl[agent]'`. Omit `[agent]` if you only need Python and the CLI. After installation all eleven examples run offline, including a fresh 6-31G calculation for nitrogen.
+For a prebuilt wheel use the matching `faqe-wheel` artifact from [Verify FAQE](https://github.com/mikkokotila/faqe/actions/workflows/test.yml). Install it with `python -m pip install './<wheel-filename>[agent]'`. Omit `[agent]` if you only need Python and the CLI. After installation all eleven examples run offline, including a fresh 6-31G calculation for nitrogen.
 
 ## Python API
 
@@ -71,7 +71,7 @@ Use `faqe.benchmark("discovery")` or the same MCP call for the suite. Individual
 | `nitrogen` | 24 bond lengths with fixed archived orbitals | IBM hybrid SQD and FCI |
 | `rcs` | 60 circuits, 12 through 32 qubits, 100 draws each | Quantinuum H2 |
 
-The first run downloads missing inputs to `~/.cache/faqe` or `FAQE_CACHE` and verifies SHA-256. Reruns can use that cache offline. See [data provenance](src/faqe/data/NOTICE.md). A Rust compiler accelerates the archive optimization runs. Apple Silicon with Xcode command line tools enables Metal at 24–32 qubits. NumPy is the portable fallback and may take hours at large widths. Use `--backend numpy` to force it. The optional Apple-only `--backend statevector` replays the older full-state control, which requires over 16 GiB of available GPU memory at 32 qubits.
+The first run downloads missing inputs to `~/.cache/faqe` or `FAQE_CACHE` and verifies SHA-256. Reruns can use that cache offline. See [data provenance](src/faqe/data/NOTICE.md). A local Rust compiler additionally enables the standalone MaxCut and lattice archive programs. Apple Silicon with Xcode command line tools enables Metal at 24–32 qubits. NumPy is the portable fallback and may take hours at large widths. Use `--backend numpy` to force it. The optional Apple-only `--backend statevector` replays the older full-state control, which requires over 16 GiB of available GPU memory at 32 qubits.
 
 ## Verification
 
@@ -85,6 +85,6 @@ The test suite uses Rust for the kernel contracts and C++17 for the standalone b
 
 ## Adding an algorithm
 
-The [engineering standard](docs/ADDING_ALGORITHMS.md) requires a mathematical specification, a portable Rust kernel and independent verification for every new algorithm. Benchmark evidence remains a separate requirement. See the [lattice repair](docs/algorithms/independent_set.md) and [MaxCut](docs/algorithms/maxcut.md) proofs and their limits. The [five discovery solvers](docs/DISCOVERY.md#optimization-audit) are a worked example.
+All eleven tasks have [kernel contracts](docs/algorithms) and independent oracles. See the [release comparison](docs/MIGRATION.md) for the nine migrations and their proof boundaries. The [engineering standard](docs/ADDING_ALGORITHMS.md) requires a mathematical specification, a portable Rust kernel and independent verification for every new algorithm. Benchmark evidence remains a separate requirement. The [five discovery solvers](docs/DISCOVERY.md#optimization-audit) are a worked example.
 
 For the separate [experiment comparing exact application answers](verification/answers/README.md), run `python verification/answers/run.py` from the checkout with a C++17 compiler. The experimental kernels are outside the installed simulator.

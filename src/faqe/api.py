@@ -232,15 +232,8 @@ def solve(request: dict | Request) -> dict[str, object]:
     elif isinstance(r, Spin):
         if r.n % 2:
             raise ValueError("Use an even number of spins")
-        # Limit the dense covariance workspace independently of the time grid.
-        step = max(1, 65536 // (r.n * r.n))
         result = dict(
-            times=r.times,
-            magnetization=[
-                float(x)
-                for i in range(0, len(r.times), step)
-                for x in simulation(r.n, np.array(r.times[i : i + step]))
-            ],
+            times=r.times, magnetization=simulation(r.n, np.array(r.times)).tolist()
         )
     elif isinstance(r, Nitrogen):
         from .chemistry import nitrogen

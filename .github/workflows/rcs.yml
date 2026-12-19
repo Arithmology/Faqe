@@ -1,9 +1,6 @@
 name: Record the full RCS archive
 on:
   workflow_dispatch:
-  push:
-    branches: [codex/verify-nine]
-    paths: [verification/rcs_scores.py]
 permissions:
   contents: read
 jobs:

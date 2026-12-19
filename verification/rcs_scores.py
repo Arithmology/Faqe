@@ -37,5 +37,20 @@ def capture(directory, index):
             json.dump(case, f, allow_nan=False)
 
 
+def pack(directory, target):
+    records = []
+    for path in sorted(directory.rglob("*.json.gz")):
+        with gzip.open(path) as f:
+            record = json.load(f)
+        record["row"].pop("seconds")
+        records.append(record)
+    assert len(records) == 60
+    raw = json.dumps(records, separators=(",", ":"), allow_nan=False).encode()
+    target.write_bytes(gzip.compress(raw, mtime=0))
+
+
 if __name__ == "__main__":
-    capture(Path(sys.argv[1]), int(sys.argv[2]))
+    if sys.argv[1] == "pack":
+        pack(Path(sys.argv[2]), Path(sys.argv[3]))
+    else:
+        capture(Path(sys.argv[1]), int(sys.argv[2]))
