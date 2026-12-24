@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
-//! Greedy repair on the 18 × 11 king lattice. See docs/algorithms/independent_set.md.
+//! Greedy repair on the 18 × 11 king lattice and cliques of any graph. See
+//! docs/algorithms/independent_set.md.
 pub(crate) type Mask = [u16; 18];
 pub(crate) const ROWS: u16 = (1 << 11) - 1;
 
@@ -41,4 +42,29 @@ pub(crate) fn repair(available: Mask, proposal: Mask) -> Mask {
         }
     }
     out
+}
+
+// Take a clique out of `rest`: its first vertex, then every later one next to all those taken
+// before it. Returns the size. Vertex v is bit v % 64 of word v / 64, and row(v) holds its
+// neighbors in the same way. `common` is scratch space of the same length.
+pub(crate) fn clique<'a>(
+    rest: &mut [u64],
+    common: &mut [u64],
+    row: impl Fn(usize) -> &'a [u64],
+) -> usize {
+    common.copy_from_slice(rest);
+    let mut size = 0;
+    for i in 0..common.len() {
+        while common[i] != 0 {
+            let bit = common[i] & common[i].wrapping_neg();
+            rest[i] ^= bit;
+            common[i] ^= bit;
+            let near = row(64 * i + bit.trailing_zeros() as usize);
+            for (c, r) in common[i..].iter_mut().zip(&near[i..]) {
+                *c &= r;
+            }
+            size += 1;
+        }
+    }
+    size
 }

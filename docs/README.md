@@ -6,7 +6,7 @@ Everything about FAQE beyond the [README](../README.md), one page per purpose.
 
 ## Start here
 
-- [Guide](guide.md): install a binary, solve your own input, check an answer, read a benchmark and use the library or the MCP server.
+- [Guide](guide.md): install a binary, solve your own input, check an answer, judge a claim, read a benchmark and use the library or the MCP server.
 - [Reference](reference.md): commands, tasks, request fields and settings.
 
 ## How it works
@@ -18,6 +18,7 @@ Everything about FAQE beyond the [README](../README.md), one page per purpose.
 ## Results
 
 - [Comparison](comparison.md): what a laptop reproduced, task by task.
+- [Published claims](claims.md): what FAQE says about 70 results from quantum hardware.
 - [Discovery](discovery.md): the five discovery tasks and what the evidence supports.
 - [Economics](economics.md): the same workloads with modeled compute costs.
 

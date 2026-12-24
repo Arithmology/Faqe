@@ -4,8 +4,9 @@ import json
 import random
 import subprocess
 import sys
+from collections import Counter
 from fractions import Fraction
-from itertools import product
+from itertools import combinations, product
 from pathlib import Path
 
 import numpy as np
@@ -58,14 +59,36 @@ def test_every_set():
         n = 1 + case % 7
         edges = [rng.sample(range(n), 2) for _ in range(rng.randrange(3 * n) * (n > 1))]
         request = dict(task="independent_set", n=n, edges=edges)
-        proof = dict(elimination_order=rng.sample(range(n), n))
+        order = rng.sample(range(n), n)
         sets = {s: not any(s >> u & s >> v & 1 for u, v in edges) for s in range(2**n)}
         largest = max(s.bit_count() for s, independent in sets.items() if independent)
         for s, independent in sets.items():
             chosen = [v for v in range(n) if s >> v & 1]
-            answer = dict(best=len(chosen), answer=chosen, proof=proof)
             right = independent and len(chosen) == largest
-            assert accepts(request, answer) == right
+            for kind in ("elimination_order", "search_order"):
+                answer = dict(best=len(chosen), answer=chosen, proof={kind: order})
+                assert accepts(request, answer) == right
+
+
+def test_dense_sets():
+    """Graphs beyond 64 vertices whose largest sets are known. Two triples of nine numbers
+    are joined if they share none, so a largest set has all 28 triples with one number."""
+    triples = [*combinations(range(9), 3)]
+    pairs = [*combinations(range(12), 2)]
+    for groups, size in ((triples, 28), (pairs, 11)):
+        n = len(groups)
+        edges = [
+            (i, j)
+            for (i, a), (j, b) in combinations(enumerate(groups), 2)
+            if not {*a} & {*b}
+        ]
+        request = dict(task="independent_set", n=n, edges=edges)
+        chosen = [i for i, group in enumerate(groups) if 0 in group]
+        assert len(chosen) == size
+        proof = dict(search_order=random.Random(8227).sample(range(n), n))
+        assert accepts(request, dict(best=size, answer=chosen, proof=proof))
+        fewer = dict(best=size - 1, answer=chosen[1:], proof=proof)
+        assert not accepts(request, fewer)
 
 
 def test_every_packing():
@@ -207,6 +230,88 @@ def test_amplitude():
             )
 
 
+def small_problem(rng, task):
+    """A request, every possible answer with its value, and what proves the best one."""
+    n = rng.randint(2, 4)
+    choices = [*product((0, 1), repeat=n)]
+    if task == "knapsack":
+        values = [rng.randrange(6) for _ in range(n)]
+        weights = [[rng.randrange(6) for _ in range(n)] for _ in range(2)]
+        capacity = [rng.randint(1, 9) for _ in range(2)]
+        request = dict(task=task, values=values, weights=weights, capacity=capacity)
+        worth = {
+            x: sum(a * v for a, v in zip(x, values))
+            if all(
+                sum(a * b for a, b in zip(x, w)) <= c for w, c in zip(weights, capacity)
+            )
+            else None
+            for x in choices
+        }
+        return request, worth, dict(prices=[rng.random() for _ in range(2)])
+    edges = [rng.sample(range(n), 2) for _ in range(rng.randrange(2 * n))]
+    order = rng.sample(range(n), n)
+    if task == "maxcut":
+        # Sums of these depend on the order in which they are added.
+        edges = [[*e, rng.choice([0.1, 0.7, -0.3, 1e-3])] for e in edges]
+        worth = {
+            x: sum(w for u, v, w in reversed(edges) if x[u] != x[v]) for x in choices
+        }
+        proof = dict(elimination_order=order)
+    else:
+        worth = {}
+        for x in choices:
+            chosen = tuple(v for v in range(n) if x[v])
+            fits = not any(x[u] and x[v] for u, v in edges)
+            worth[chosen] = len(chosen) if fits else None
+        proof = {rng.choice(["elimination_order", "search_order"]): order}
+    return dict(task=task, n=n, edges=edges), worth, proof
+
+
+VERDICTS = "invalid", "beaten", "open", "impossible", "best_possible"
+
+
+@pytest.mark.parametrize("task", ["maxcut", "independent_set", "knapsack"])
+def test_every_claim(task):
+    rng = random.Random(8227)
+    seen = Counter()
+    for _ in range(12):
+        request, worth, proof = small_problem(rng, task)
+        valid = {x: v for x, v in worth.items() if v is not None}
+        best = max(valid.values())
+        near = 1e-10 if task == "maxcut" else 0
+        claims = [dict(value=v) for v in (best, best + 1, best - 1, -1)]
+        for x, v in [*worth.items(), ((0, 0, 0, 0, 1), None), ((7, 7), None)]:
+            claims.append(dict(answer=x))
+            claims += [dict(answer=x, value=y) for y in (v, best + 1) if y is not None]
+        for x, v in valid.items():
+            for kind in (proof, None):
+                ours = dict(best=v, answer=x, proof=kind)
+                holds = kind is None or v >= best - near
+                for wrong in (dict(best=v + 1), dict(answer=[7] * 5)):
+                    case = dict(request=request, claim=dict(value=v - 1))
+                    assert not accepts(case, ours | wrong | dict(verdict="beaten"))
+                for claim in claims:
+                    found = worth.get(claim["answer"]) if "answer" in claim else None
+                    stated = claim.get("value", found)
+                    if "answer" in claim and (
+                        found is None or abs(stated - found) > near
+                    ):
+                        right = "invalid"
+                    elif stated < v - near:
+                        right = "beaten"
+                    elif kind is None:
+                        right = "open"
+                    else:
+                        right = "impossible" if stated > v + near else "best_possible"
+                    seen[right] += 1
+                    case = dict(request=request, claim=claim)
+                    for verdict in VERDICTS:
+                        # The checker never confirms an open claim, since nothing settles it.
+                        expected = holds and verdict == right != "open"
+                        assert accepts(case, ours | dict(verdict=verdict)) == expected
+    assert min(seen[verdict] for verdict in VERDICTS) > 50, seen
+
+
 CUT = (
     dict(task="maxcut", n=3, edges=[[0, 1, 1], [1, 2, 2]]),
     dict(best=3, answer=[1, 0, 1], proof=dict(elimination_order=[0, 1, 2])),
@@ -215,6 +320,7 @@ SET = (
     dict(task="independent_set", n=3, edges=[[0, 1], [1, 2]]),
     dict(best=2, answer=[0, 2], proof=dict(elimination_order=[0, 1, 2])),
 )
+SEARCH = SET[0], SET[1] | dict(proof=dict(search_order=[0, 1, 2]))
 PACK = (
     dict(task="knapsack", values=[5, 4], weights=[[2, 3]], capacity=[4]),
     dict(best=5, answer=[1, 0], proof=dict(prices=[1.5])),
@@ -242,6 +348,11 @@ GROUP = dict(task="group_testing", table=[0, 1]), dict(items=[0], complete=True)
         (SET, dict(answer=[0, 0])),
         (SET, dict(answer=[0, 3])),
         (SET, dict(best=3)),
+        (SEARCH, dict(proof=dict(search_order=[0, 2]))),
+        (SEARCH, dict(proof=dict(search_order=[0, 1, 1]))),
+        (SEARCH, dict(answer=[1], best=1)),
+        (SEARCH, dict(answer=[0, 1])),
+        (SEARCH, dict(best=3)),
         (PACK, dict(proof=None)),
         (PACK, dict(proof=dict(prices=[]))),
         (PACK, dict(proof=dict(prices=[-1]))),
@@ -287,7 +398,18 @@ def test_command(tmp_path):
         1,
         "Not proven: rcs answers cannot be checked\n",
     )
+    claim = dict(request=request, claim=dict(answer=[1, 1, 0]))
+    assert run(claim, answer | dict(verdict="beaten")) == (
+        0,
+        "Proven. The claim is beaten by FAQE's answer. No cut weighs more than 3.0.\n",
+    )
+    assert run(claim, answer | dict(verdict="best_possible")) == (
+        1,
+        "Not proven: the claim is beaten, not best_possible\n",
+    )
     for texts in (
+        (claim, answer),
+        (dict(claim, request=dict(task="rcs")), answer),
         (answer, request),
         (request, []),
         (dict(task="maxcut"), answer),

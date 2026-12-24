@@ -4,6 +4,14 @@ What changed, newest first. Dates are those of the merge.
 
 [README](README.md) · [Documentation](docs/README.md) · [Contributing](CONTRIBUTING.md)
 
+## 0.3.6
+
+### 2026-12-24
+
+- `faqe judge` rules on an answer that someone else claims to a `maxcut`, `independent_set` or `knapsack` problem. [The checker](verification/proof.py) confirms its verdict without FAQE ([#20](https://github.com/Porismo/Faqe/pull/20)).
+- FAQE judged [70 published results](docs/claims.md) from quantum hardware. 56 are best possible and 14 are beaten ([#20](https://github.com/Porismo/Faqe/pull/20)).
+- `independent_set` proves its answers on many dense graphs that used to be out of reach, and finds larger sets on those it cannot prove ([#20](https://github.com/Porismo/Faqe/pull/20)).
+
 ## 0.3.5
 
 ### 2026-12-24

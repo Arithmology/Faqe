@@ -10,6 +10,7 @@ Commands, tasks, request fields and settings.
 | --- | --- |
 | `faqe catalog` | Print the request schema and one example of each task |
 | `faqe solve < request.json` | Solve the request on standard input |
+| `faqe judge < claim.json` | Rule on the claim on standard input |
 | `faqe example [TASK]` | Run the built-in example of one task, or of all eleven |
 | `faqe benchmark TASK` | Compare a task with its archive. `TASK` is a task name, `discovery` or `all` |
 | `faqe mcp` | Serve the Model Context Protocol over standard input and output |
@@ -67,6 +68,23 @@ Every request has a `task`. The table follows [catalog.json](../rust/catalog.jso
 
 Edges join vertices numbered from zero. In `backtracking`, a clause lists literals numbered from one, and a negative number negates the variable. A `table` has one entry per input, so its length is a power of two.
 
+## Claim fields
+
+`faqe judge` takes a `request` for `maxcut`, `independent_set` or `knapsack` and a `claim` with at least one of these fields.
+
+| Field | Accepts |
+| --- | --- |
+| `answer` | list of integers, in the form that `faqe solve` returns for the task |
+| `value` | number, what `faqe solve` calls `best` |
+
+The result holds FAQE's own `best`, `answer` and `proof` and adds three fields.
+
+| Field | Meaning |
+| --- | --- |
+| `verdict` | `best_possible`, `beaten`, `impossible`, `invalid` or `open`, as the [guide](guide.md#judge-a-claim) explains |
+| `reason` | Why, in words |
+| `claimed` | The claimed value, or what the claimed answer is worth. Null if the answer is invalid and no value was claimed |
+
 ## Settings
 
 | Variable | Meaning |
@@ -79,6 +97,7 @@ Edges join vertices numbered from zero. In `backtracking`, a clause lists litera
 | --- | --- |
 | `catalog()` | `faqe catalog` |
 | `solve(request)` | `faqe solve` |
+| `judge(request, claim)` | `faqe judge` |
 | `example(task)` | `faqe example` |
 | `benchmark(task, width=None, backend="auto")` | `faqe benchmark` |
 

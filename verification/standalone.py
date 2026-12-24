@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from importlib.metadata import version
 from pathlib import Path
@@ -248,7 +249,7 @@ def audit():
     from mcp import ClientSession, StdioServerParameters
     from mcp.client.stdio import stdio_client
     from performance import capture
-    from proof import CHECKS
+    from proof import CHECKS, VALUES
     from proof import check as prove
 
     from faqe import chemistry
@@ -280,6 +281,7 @@ def audit():
                 "catalog",
                 "example",
                 "solve",
+                "judge",
                 "benchmark",
             }
             catalog = (await c.call_tool("catalog", {})).structuredContent
@@ -296,6 +298,11 @@ def audit():
                 "solve", {"request": dict(task="maxcut", n=True, edges=[])}
             )
             assert invalid.isError
+            for name in VALUES:
+                case = dict(request=catalog["examples"][name], claim=dict(value=1))
+                prove(case, (await c.call_tool("judge", case)).structuredContent)
+                case["claim"] = {}
+                assert (await c.call_tool("judge", case)).isError
             bench = await c.call_tool("benchmark", {"task": "backtracking"})
             assert bench.structuredContent["hardware"] is None
             sample_result = await c.call_tool("example", {"task": "rcs"})
@@ -324,17 +331,44 @@ def audit():
         [BINARY, "mcp"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True
     ) as server:
 
-        def solve(req):
+        def tool(name, **arguments):
             call = dict(
                 jsonrpc="2.0",
                 id=2,
                 method="tools/call",
-                params=dict(name="solve", arguments=dict(request=req)),
+                params=dict(name=name, arguments=arguments),
             )
             print(json.dumps(call), file=server.stdin, flush=True)
             result = json.loads(server.stdout.readline())["result"]
             assert not result["isError"], result
             return result["structuredContent"]
+
+        def solve(req):
+            return tool("solve", request=req)
+
+        verdicts = Counter()
+
+        def judge(req, out):
+            """Judge the answer of 0.2.4 and a value above every answer."""
+            old = faqe.solve(req)
+            for claim in (
+                dict(value=old["best"], answer=old["answer"]),
+                dict(value=out["best"] + 1),
+            ):
+                ruling = tool("judge", request=req, claim=claim)
+                for part in ("best", "answer", "proof"):
+                    assert ruling[part] == out[part]
+                ahead = claim["value"] - out["best"]
+                if ahead < -1e-9:
+                    verdict = "beaten"
+                elif out["proof"] is None:
+                    verdict = "open"
+                else:
+                    verdict = "impossible" if ahead > 1e-9 else "best_possible"
+                assert ruling["verdict"] == verdict
+                if verdict != "open":
+                    prove(dict(request=req, claim=claim), ruling)
+                verdicts[verdict] += 1
 
         def refined(req, out):
             """Without a proof the refined samples decide. A proof may only improve them."""
@@ -381,8 +415,11 @@ def audit():
                 out = solve(req)
                 prove(req, out)
                 refined(req, out)
+                judge(req, out)
                 req = dict(task="independent_set", n=n, edges=edges, seed=n)
-                assert compare(req, solve(req))
+                out = solve(req)
+                assert compare(req, out)
+                judge(req, out)
             # Raw samples of dense signed graphs leave the most to refine.
             dense = random.Random(8227)
             for n in (30, 60, 90):
@@ -400,6 +437,7 @@ def audit():
                 assert out["best"] > raw["best"]
                 # The smallest of these graphs is within reach of a proof.
                 assert (out["proof"] is None) == (n > 30)
+                judge(req, out)
             best = dict(raw=0, refined=0, proven=0)
             for g, group in enumerate(["40", "144", "er", "105"]):
                 for i in range(10):
@@ -420,6 +458,7 @@ def audit():
                             proof = out["proof"]
                             prove(req, out)
                             check(out["best"], graph["high"], 1e-9)
+                            judge(req, out)
                         assert out["proof"] == proof
                         old = refined(req, out)
                         raw = solve(dict(req, refine=False))
@@ -435,6 +474,7 @@ def audit():
                 )
                 out = solve(req)
                 assert compare(req, out) and out["best"] == largest, path
+                judge(req, out)
             arrays = 0
             for i in range(1, 46):
                 archive = lattice(i).read_bytes()
@@ -450,6 +490,8 @@ def audit():
             print(
                 "knapsack optima proven: 12. Array optima proven:", arrays, flush=True
             )
+            print("claims judged:", dict(verdicts), flush=True)
+            assert len(verdicts) == 4
             for _ in range(60):
                 # At long times 0.2.4 itself is off by more than the usual tolerance.
                 n, top = 2 * dense.randrange(1, 129), 10 ** dense.randrange(7)

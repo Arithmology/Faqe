@@ -3,7 +3,7 @@
 
 #[path = "../../src/faqe/native/kernels/independent_set.rs"]
 mod kernel;
-use kernel::{repair, Mask};
+use kernel::{clique, repair, Mask};
 
 // Characterize the result directly. Independence plus an earlier accepted
 // neighbor for every rejection uniquely determines the ordered greedy set.
@@ -132,5 +132,66 @@ fn full_board_order() {
         let out = repair(a, p);
         check(a, p, out);
         assert_eq!(out, reference(a, p));
+    }
+}
+
+// Exactly the taken vertices leave. They are pairwise joined, and any vertex that stays lacks
+// an edge from one taken before it.
+fn check_clique<const N: usize>(near: [[u64; 2]; N], base: usize, before: [u64; 2]) {
+    let bit = |word: [u64; 2], v: usize| word[v / 64] >> (v % 64) & 1 == 1;
+    let mut rest = before;
+    let mut common = [u64::MAX; 2];
+    let size = clique(&mut rest, &mut common, |v| &near[v - base]);
+    let mut taken = 0;
+    for i in 0..N {
+        let v = base + i;
+        let left = bit(before, v) && !bit(rest, v);
+        assert!(!bit(rest, v) || bit(before, v));
+        let mut joined = true;
+        for j in 0..i {
+            let u = base + j;
+            if bit(before, u) && !bit(rest, u) && !bit(near[j], v) {
+                joined = false;
+            }
+        }
+        assert!(left == (bit(before, v) && joined));
+        taken += usize::from(left);
+    }
+    assert!(size == taken);
+}
+
+// Five vertices on both sides of a word boundary, any candidates among them and any rows.
+#[cfg(kani)]
+#[kani::proof]
+#[kani::unwind(7)]
+fn clique_across_words() {
+    let near = kani::any();
+    let some: u64 = kani::any();
+    kani::assume(some < 32);
+    check_clique::<5>(near, 62, [some << 62, some >> 2]);
+}
+
+#[test]
+fn every_small_clique() {
+    // All graphs on five vertices, all candidates among them and three places.
+    for graph in 0..1u64 << 10 {
+        let mut near = [0u64; 5];
+        let mut k = 0;
+        for i in 0..5 {
+            for j in 0..i {
+                near[i] |= (graph >> k & 1) << j;
+                near[j] |= (graph >> k & 1) << i;
+                k += 1;
+            }
+        }
+        for some in 0..32u64 {
+            for base in [0, 62, 70] {
+                let place = |bits: u64| {
+                    let all = u128::from(bits) << base;
+                    [all as u64, (all >> 64) as u64]
+                };
+                check_clique::<5>(near.map(place), base, place(some));
+            }
+        }
     }
 }

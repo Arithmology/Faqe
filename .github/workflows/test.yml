@@ -54,7 +54,7 @@ jobs:
           PATH="$PWD" "$GITHUB_WORKSPACE/target/release/faqe" example > examples.json
       - uses: actions/upload-artifact@v4
         with:
-          name: faqe-0.3.5-${{ matrix.os }}
+          name: faqe-0.3.6-${{ matrix.os }}
           path: |
             target/release/faqe
             target/release/faqe-mcp
@@ -72,6 +72,12 @@ jobs:
           key: faqe-kaist-${{ hashFiles('src/faqe/data/packed.json') }}
       - name: Check the native solver, CLI and agent against the Python oracle
         run: python verification/standalone.py --audit
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/faqe/qoblib
+          key: faqe-qoblib-${{ hashFiles('verification/claims.json') }}
+      - name: Judge published hardware claims and check every verdict
+        run: python verification/claims.py
       - name: Verify fresh H2 probabilities at all six widths
         run: python verification/fresh.py --quick
       - name: Profile answer preparation and native kernels

@@ -5,8 +5,9 @@
 #[allow(dead_code)]
 #[path = "baseline.rs"]
 pub(crate) mod engine;
+#[allow(dead_code)]
 #[path = "kernels/independent_set.rs"]
-mod independent_set;
+pub(crate) mod independent_set;
 
 use independent_set::{repair, Mask};
 use std::{io::Write, time::Instant};

@@ -1,6 +1,6 @@
 # FAQE guide
 
-Install a binary, solve your own input, check an answer, read a benchmark and use the library or the MCP server.
+Install a binary, solve your own input, check an answer, judge a claim, read a benchmark and use the library or the MCP server.
 
 [README](../README.md) · [Documentation](README.md) · [Guide](guide.md) · [Reference](reference.md)
 
@@ -12,13 +12,14 @@ Install a binary, solve your own input, check an answer, read a benchmark and us
 | Solve your own problem | [Solve your own input](#solve-your-own-input) |
 | Know what an answer promises | [What each task returns](#what-each-task-returns) |
 | Confirm an answer without FAQE | [Check an answer](#check-an-answer) |
+| Rule on someone else's answer | [Judge a claim](#judge-a-claim) |
 | Compare with quantum hardware | [Read a benchmark](#read-a-benchmark) |
 | Call FAQE from Rust | [Rust library](#rust-library) |
 | Give FAQE to an agent | [MCP server](#mcp-server) |
 
 ## Install a prebuilt binary
 
-Open a successful `main` run of [Verify FAQE](https://github.com/Porismo/Faqe/actions/workflows/test.yml), which needs a GitHub sign-in to download from. Take `faqe-0.3.5-macos-15` for Apple silicon or `faqe-0.3.5-ubuntu-latest` for Linux on x86-64. Extract the ZIP and run these commands from the extracted directory.
+Open a successful `main` run of [Verify FAQE](https://github.com/Porismo/Faqe/actions/workflows/test.yml), which needs a GitHub sign-in to download from. Take `faqe-0.3.6-macos-15` for Apple silicon or `faqe-0.3.6-ubuntu-latest` for Linux on x86-64. Extract the ZIP and run these commands from the extracted directory.
 
 ```sh
 mkdir -p "$HOME/.local/bin"
@@ -84,9 +85,39 @@ It prints `Proven. No cut weighs more than 3.0.` for the path above. If anything
 
 It cannot check `nitrogen`, which would take the whole wavefunction, or `rcs`, whose answer is a random sample.
 
-The first three tasks return a `proof`: an order for removing the vertices one at a time, or a price for each resource. It lets the checker repeat the exact search quickly. A wrong proof cannot make a wrong answer pass.
+The first three tasks return a `proof`: an order in which to remove or try the vertices, or a price for each resource. It lets the checker repeat the exact search quickly. A wrong proof cannot make a wrong answer pass.
 
-`proof` is null when the exact search would take too much time or memory, and for MaxCut with `"refine": false`. A better answer may then exist. In our tests every random graph with three edges per vertex got a proof up to 100 vertices, as did every one with about nine edges per vertex up to 40. Larger graphs get one if they are sparse enough, such as a path or a narrow grid. Every random knapsack got one up to 150 items with one or two resources, and up to 40 items with five.
+`proof` is null when the exact search would take too much time or memory, and for MaxCut with `"refine": false`. A better answer may then exist. In our tests every random graph with three edges per vertex got a proof up to 100 vertices. With about nine edges per vertex, MaxCut got one up to 40 vertices and independent sets up to 120. Independent sets also got one on dense graphs, up to 150 vertices with a tenth of all possible edges and up to 440 with half of them. Larger graphs get one if they are sparse enough, such as a path or a narrow grid. Every random knapsack got one up to 150 items with one or two resources, and up to 40 items with five.
+
+## Judge a claim
+
+`faqe judge` rules on an answer from anywhere, such as a paper, a quantum computer or another solver. It takes one object with a `request` for `maxcut`, `independent_set` or `knapsack` and a `claim`. The claim is an `answer` in the form that `faqe solve` returns, its `value` or both.
+
+```console
+$ echo '{"request":{"task":"independent_set","n":5,"edges":[[0,1],[1,2],[2,3],[3,4]]},"claim":{"answer":[1,3]}}' | faqe judge
+{"answer":[0,2,4],"best":3,"claimed":2,"mode":"judge","proof":{"elimination_order":[0,1,2,3,4]},"reason":"an answer worth 3 exists","task":"independent_set","verdict":"beaten"}
+```
+
+Vertices 1 and 3 of this path are independent, but 0, 2 and 4 are a larger set.
+
+| Verdict | Meaning |
+| --- | --- |
+| `best_possible` | No answer is worth more, and FAQE's `answer` is worth the same |
+| `beaten` | FAQE's `answer` is worth more |
+| `impossible` | The claim has only a value, and no answer reaches it |
+| `invalid` | The claimed answer breaks a rule or is not worth the claimed value |
+| `open` | FAQE found nothing better but cannot rule it out, so `proof` is null |
+
+FAQE solves the request before it looks at the claim, so the claim cannot change the answer it is compared with. For MaxCut, values that differ by less than a billionth of the total weight count as equal.
+
+The checker confirms every verdict except `open`, again without FAQE.
+
+```sh
+faqe judge < claim.json > verdict.json
+python verification/proof.py claim.json verdict.json
+```
+
+For the claim above it prints `Proven. The claim is beaten by FAQE's answer. No independent set has more than 3 vertices.` FAQE has judged [70 published hardware results](claims.md) this way.
 
 ## Read a benchmark
 
@@ -115,7 +146,7 @@ fn main() -> anyhow::Result<()> {
 }
 ```
 
-The [library](../rust/lib.rs) also exposes `faqe::catalog()`, `faqe::example("spin")` and `faqe::benchmark("spin", None, "auto")`.
+The [library](../rust/lib.rs) also exposes `faqe::judge`, `faqe::catalog()`, `faqe::example("spin")` and `faqe::benchmark("spin", None, "auto")`.
 
 For an individual [H2 circuit](../rust/circuits/archive.rs), `score` returns the uncapped linear XEB weight. Divide by 2ⁿ to recover the probability.
 
