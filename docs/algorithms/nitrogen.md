@@ -10,7 +10,7 @@ Take the reference, the 55 singles and then the highest-ranked doubles up to the
 
     |(ai|bj) − (bi|aj)| / (0.01 + |εᵢ + εⱼ − εₐ − εᵦ|).
 
-Larger determinant labels win exact ties. The result is sorted by label and has five occupied orbitals per string. A sparse Davidson solver checks the selected-space residual against 2 × 10⁻⁸. See the [standalone audit](../STANDALONE.md) for orbital conventions.
+Larger determinant labels win exact ties. The result is sorted by label and has five occupied orbitals per string. A sparse Davidson solver checks the selected-space residual against 2 × 10⁻⁸. See the [standalone audit](../standalone.md) for orbital conventions.
 
 ## Invariant
 

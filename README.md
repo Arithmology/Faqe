@@ -1,165 +1,107 @@
 # FAQE
 
-FAQE gives researchers and engineers eleven classical solvers for running problems locally and comparing their results with published quantum experiments.
+FAQE runs eleven classical solvers on a laptop and scores them against archived results from quantum hardware, for researchers and engineers who want to know what a quantum result is worth.
 
 ## Why FAQE?
 
-How close can a laptop get to a result measured on quantum hardware? FAQE runs a classical method locally and scores it against archived results. You can test your own inputs offline without a quantum SDK, credentials or hardware access.
+How close can a laptop get to a result measured on quantum hardware? A published score means little without a classical one beside it that you can run yourself. FAQE is for people who have to judge such a claim, or who only need the answer and wonder whether a quantum computer would help.
 
-FAQE never submits a quantum job. Each benchmark measures a specific outcome, such as cut weight or energy error. Some comparisons cover only a published special case, and backtracking has no matching hardware result. See the [evidence limits](docs/DISCOVERY.md).
+A quantum SDK lets you submit a job to hardware. FAQE goes the other way: it solves the same task on your machine, offline and without credentials, and scores both results with the same metric.
 
-## Example
+**What it leaves out.** FAQE never submits a quantum job. Each benchmark measures one outcome, such as cut weight or energy error. Some comparisons cover only a published special case, and backtracking has no matching hardware result. The [evidence limits](docs/discovery.md) are stated per task.
 
-Find a cut in a three-vertex path with edge weights 1 and 2.
+## Demonstration
+
+Split 34 vertices into two sides so that as many of the 49 edges as possible run between them. [This request](examples/cut.json) describes the graph, and the solver colors it.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/figures/demonstration-night.svg">
+  <img src="docs/figures/demonstration-paper.svg" width="480" alt="A graph of 34 vertices in two colors. Solid edges join different colors and dotted edges join equal ones.">
+</picture>
 
 ```console
-$ echo '{"task":"maxcut","n":3,"edges":[[0,1,1],[1,2,2]],"seed":7}' | faqe solve
-{"answer":[1,0,1],"best":3.0,"mode":"solve","proof":{"elimination_order":[0,1,2]},"task":"maxcut"}
+$ faqe solve < examples/cut.json
+{"answer":[0,0,0,0,1,0,0,0,1,0,0,0,0,1,1,0,1,0,0,1,1,0,1,1,1,1,1,1,1,1,0,1,1,1],"best":42.0,"mode":"solve","proof":{"elimination_order":[2,8,1,10,12,15,21,22,24,26,29,32,16,0,7,19,17,5,27,20,11,28,14,25,9,6,13,33,3,4,18,23,30,31]},"task":"maxcut"}
 ```
 
-The middle vertex is on one side and both endpoints are on the other. Both edges cross the cut, so their weights add up to 3. The proof shows that no cut weighs more, and [anyone can check it](#check-an-answer) without FAQE.
+Forty-two edges cross. The seven dotted ones do not. The `proof` shows that no other split does better, and [anyone can check it](docs/guide.md#check-an-answer) without FAQE.
 
 ## Status
 
-FAQE **0.3.5** is pre-1.0 and actively maintained by [Mikko Kotila](https://github.com/mikkokotila) at [Arithmology](https://github.com/Arithmology). [Continuous integration](https://github.com/Arithmology/Faqe/actions/workflows/test.yml) tests macOS 15 on Apple Silicon and Ubuntu Linux on x86-64. See the [changelog by commit](https://github.com/Arithmology/Faqe/commits/main/) and [release verification procedure](docs/STANDALONE.md).
+- **Version.** 0.3.5, pre-1.0.
+- **Maturity.** Actively maintained. Requests and results can still change between minor versions.
+- **Platforms.** macOS 15 on Apple silicon and Linux on x86-64, both tested by [CI](https://github.com/Porismo/Faqe/actions/workflows/test.yml).
+- **Maintainer.** [Mikko Kotila](https://github.com/mikkokotila), as part of [Porismo](https://github.com/Porismo).
+- **Changes.** See the [changelog](CHANGELOG.md).
 
 ## Install
 
-Both options require access to this private repository.
-
-### Prebuilt binaries
-
-Open a successful `main` run of [Verify FAQE](https://github.com/Arithmology/Faqe/actions/workflows/test.yml). Download `faqe-0.3.5-macos-15` for Apple Silicon or `faqe-0.3.5-ubuntu-latest` for Linux x86-64. Extract the ZIP and run these commands from the extracted directory.
+You need Git, [rustup](https://rustup.rs/) and a system linker. The checkout pins Rust 1.100.0.
 
 ```sh
-mkdir -p "$HOME/.local/bin"
-install -m 755 faqe faqe-mcp "$HOME/.local/bin/"
-export PATH="$HOME/.local/bin:$PATH"
-```
-
-Keep `$HOME/.local/bin` on your shell’s path for future sessions. The binaries run without Python, Rust or quantum credentials.
-
-### From source
-
-Install Git, [rustup](https://rustup.rs/) and a system linker. The repository pins [Rust 1.100.0](rust-toolchain.toml).
-
-```sh
-git clone https://github.com/Arithmology/Faqe.git
+git clone https://github.com/Porismo/Faqe.git
 cd Faqe
 cargo install --locked --path .
 ```
 
+[Prebuilt binaries](docs/guide.md#install-a-prebuilt-binary) need neither Rust nor Python.
+
 ## Quickstart
+
+Run the built-in example of any task, then compare one task with the archived hardware runs. Both work offline.
 
 ```sh
 faqe example maxcut
+faqe benchmark maxcut
 ```
 
-This runs a built-in four-vertex problem offline. Look for `"best":6.0` in the JSON output. Run `faqe example` to try all eleven tasks.
+The first prints `"best":6.0` for a graph with four vertices. The second takes a few seconds and reports a `local` and a `hardware` score, where higher is better.
 
 ## Usage
 
-| Task names | Result |
+| To | Run |
 | --- | --- |
-| `maxcut`, `independent_set`, `knapsack` | A solution and its score, with a proof that none is better when the problem is within reach. |
-| `spin` | Magnetization over time after an Ising quench, with an error bound. |
-| `nitrogen` | Selected configuration interaction energy of N₂ in hartree. |
-| `rcs` | Counts from a clipped random-circuit distribution, with bit zero on the right. |
-| `backtracking`, `polynomial_learning`, `simon` | An assignment that satisfies every clause or the status `none`, Boolean polynomial terms, or a period estimate. |
-| `amplitude_estimation`, `group_testing` | An estimate with its probability distribution and an error bound, or detected items with a completion flag. |
+| Solve your own input | `faqe solve < request.json` |
+| See the request format and an example of each task | `faqe catalog` |
+| Try all eleven tasks | `faqe example` |
+| Check an answer without FAQE | `python verification/proof.py request.json answer.json` |
+| Compare every task with its archive | `faqe benchmark all` |
+| Serve the solvers to an agent | `faqe mcp` |
 
-Run `faqe catalog` for the JSON schema and a request for each task. Save one request as `request.json` and pass it to `faqe solve < request.json`. See the [request schema](rust/catalog.json) for field names and defaults and the [algorithm documentation](docs/algorithms) for guarantees and verification.
+The tasks are `maxcut`, `independent_set`, `knapsack`, `spin`, `nitrogen`, `rcs`, `backtracking`, `polynomial_learning`, `simon`, `amplitude_estimation` and `group_testing`. The first three prove that no answer is better when the problem is within reach. For all tasks but `nitrogen` and `rcs`, a [checker](docs/guide.md#check-an-answer) confirms an answer without FAQE.
 
-MaxCut improves every sampled cut by flipping single vertices, then searches for the largest cut exactly. Set `"refine": false` in the request to get raw samples, which is what the hardware benchmark compares.
-
-### Check an answer
-
-For nine of the eleven tasks nobody has to trust FAQE. The [checker](verification/proof.py) confirms an answer from the request alone. It needs only Python and runs no FAQE code.
-
-```sh
-faqe solve < request.json > answer.json
-python verification/proof.py request.json answer.json
-```
-
-It prints `Proven. No cut weighs more than 3.0.` for the example above. If anything is wrong, it says what and exits with an error.
-
-| Task | What the checker confirms |
-| --- | --- |
-| `maxcut` | No cut weighs more. |
-| `independent_set` | No independent set is larger. |
-| `knapsack` | No packing is worth more. |
-| `backtracking` | The assignment satisfies every clause, or no assignment does. |
-| `polynomial_learning` | The polynomial gives the whole table. |
-| `simon` | The table has this period and no other. |
-| `group_testing` | These items are positive and no others. |
-| `spin` | No value is off by more than `error_bound`. |
-| `amplitude_estimation` | The estimate is within `error_bound` of the exact probability. |
-
-It cannot check `nitrogen`, which would take the whole wavefunction, or `rcs`, whose answer is a random sample.
-
-The first three tasks return a `proof`: an order for removing the vertices one at a time, or a price for each resource. It lets the checker repeat the exact search quickly. A wrong proof cannot make a wrong answer pass.
-
-`proof` is null when the exact search would take too much time or memory, and for MaxCut with `"refine": false`. A better answer may then exist. In our tests every random graph with three edges per vertex got a proof up to 100 vertices, as did every one with about nine edges per vertex up to 40. Larger graphs get one if they are sparse enough, such as a path or a narrow grid. Every random knapsack got one up to 150 items with one or two resources, and up to 40 items with five.
-
-### Benchmarks
-
-```sh
-faqe benchmark maxcut
-faqe benchmark discovery
-faqe benchmark rcs --width 12
-faqe benchmark all
-```
-
-`discovery` runs `backtracking`, `polynomial_learning`, `simon`, `amplitude_estimation` and `group_testing`. Compare `local` with `hardware` using the reported `metric`. For MaxCut, higher is better. For energy error, lower is better. A null hardware value means there is no matching observation.
-
-MaxCut, knapsack and discovery ship with the executable. Spin, nitrogen, random circuit sampling (RCS) and independent set download checksum-verified inputs on first use. Set `FAQE_CACHE` to override `~/.cache/faqe`. The full KAIST download for independent set is about 704 MB.
-
-RCS computes probabilities from the original H2 gate programs. Both `--backend auto` and `--backend fresh` do this. Omit `--width` to run all 60 circuits across six archives totaling about 14 MB. A full run can take minutes on Apple Silicon and considerably longer on CPU alone.
-
-### Rust library
-
-```rust
-use serde_json::json;
-
-fn main() -> anyhow::Result<()> {
-    let result = faqe::solve(json!({"task":"maxcut","n":3,"edges":[[0,1,1],[1,2,2]]}))?;
-    assert_eq!(result["best"], 3.0);
-    Ok(())
-}
-```
-
-The [Rust API](rust/lib.rs) also exposes `faqe::catalog()`, `faqe::example("spin")` and `faqe::benchmark("spin", None, "auto")`.
-
-For an individual [H2 circuit](rust/circuits/archive.rs), `score` returns the uncapped linear XEB weight. Divide by 2ⁿ to recover the probability.
-
-```rust
-let archive = faqe::rcs::Archive::load(12)?;
-let mut circuit = archive.circuit(0)?;
-let probability = circuit.score(42)? / 4096.0;
-```
-
-### MCP server
-
-```sh
-codex mcp add faqe -- faqe mcp
-```
-
-Both `faqe mcp` and `faqe-mcp` serve the Model Context Protocol over standard input and output. Use `catalog()`, `solve(request)`, `example(task)` or `benchmark(task, width=None, backend="auto")`.
+**Full documentation:** [Guide](docs/guide.md) · [Reference](docs/reference.md) · [All pages](docs/README.md)
 
 ## Help
 
-Use [GitHub Issues](https://github.com/Arithmology/Faqe/issues) for questions and bugs. For a bug, include `faqe --version`, your platform, a minimal input and the expected and actual results. Report security issues privately to [Mikko Kotila](https://github.com/mikkokotila) through your existing project contact channel.
+- **Questions.** Ask in [GitHub Issues](https://github.com/Porismo/Faqe/issues).
+- **Bugs.** [Open an issue](https://github.com/Porismo/Faqe/issues/new) with the output of `faqe --version`, your platform, a minimal input and what you expected.
+- **Security.** [Write to the maintainer privately](https://mikkokotila.com/contact/). Keep sensitive details out of public issues.
 
 ## Contributing
 
-Contributions are welcome by pull request. Run `cargo test --release --locked` before submitting. For solver changes, follow the [algorithm contribution guide](docs/ADDING_ALGORITHMS.md) and [pull request checklist](.github/pull_request_template.md).
+Contributions are welcome. New solvers and stronger baselines are both useful. The [contribution guide](CONTRIBUTING.md) covers the checks to run before you open a pull request.
 
 ## License
 
-This repository declares no software license for FAQE. Contact the maintainer for permission to reuse or redistribute the software. The [benchmark data notices](src/faqe/data/NOTICE.md) list the separate terms for each source.
+[MIT License](LICENSE) © 2026 Mikko Kotila.
 
-## How to cite
+The [benchmark data](src/faqe/data/NOTICE.md) keeps the terms of its sources. IonQ's Forte data, which FAQE downloads on request, is for noncommercial use only.
 
-> Arithmology. (2026). *FAQE* (Version 0.3.2) [Computer software]. [GitHub](https://github.com/Arithmology/Faqe/tree/b20be421a8c4f3cece6530e970d288e6fbaf8c46).
+## Citation
 
-For reproducibility, include the commit, task, input and seed where applicable. When reporting a hardware comparison, also cite the [original experiment](src/faqe/data/NOTICE.md).
+If you use FAQE in your research, please cite it. Both forms mirror [CITATION.cff](CITATION.cff), which also feeds **Cite this repository** on GitHub. There is no DOI yet.
+
+Kotila, M. (2026). FAQE (Version 0.3.2) [Computer software]. https://github.com/Porismo/Faqe
+
+```bibtex
+@software{Kotila_FAQE_2026,
+  author = {Kotila, Mikko},
+  license = {MIT},
+  month = dec,
+  title = {{FAQE}},
+  url = {https://github.com/Porismo/Faqe},
+  version = {0.3.2},
+  year = {2026}
+}
+```

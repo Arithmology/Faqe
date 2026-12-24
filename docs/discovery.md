@@ -1,4 +1,8 @@
-# Discovery benchmarks
+# FAQE discovery
+
+The five discovery tasks and what the evidence supports.
+
+[README](../README.md) · [Documentation](README.md) · [Guide](guide.md) · [Reference](reference.md)
 
 Run `faqe benchmark discovery` with the installed wheel. The first run downloads about 13 MB from the linked archives. Each file has a pinned revision, byte limit and SHA-256 in [sources.json](../src/faqe/data/sources.json). Subsequent runs reuse verified files from `FAQE_CACHE` or `~/.cache/faqe`. See [data terms](../src/faqe/data/NOTICE.md), including the noncommercial restriction for the IonQ Forte data. No library sends a hardware job.
 
