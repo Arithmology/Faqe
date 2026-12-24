@@ -1,6 +1,6 @@
 //! The download allowlist is compiled into the executable. Verify existing
 //! cache entries as strictly as downloads before passing data to a solver.
-use anyhow::{bail, ensure, Context, Result};
+use anyhow::{anyhow, bail, ensure, Context, Result};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
@@ -38,6 +38,32 @@ fn store(path: &std::path::Path, bytes: &[u8]) -> Result<()> {
     }
     Ok(result?)
 }
+// A busy server turns requests away. Wait this many seconds before each further try.
+const WAITS: [u64; 3] = [1, 5, 25];
+fn download(url: &str, limit: u64, waits: [u64; 3]) -> Result<Vec<u8>> {
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .timeout_global(Some(std::time::Duration::from_secs(120)))
+        .tls_config(
+            ureq::tls::TlsConfig::builder()
+                .root_certs(ureq::tls::RootCerts::PlatformVerifier)
+                .build(),
+        )
+        .build()
+        .into();
+    let get = || {
+        let mut response = agent.get(url).call()?;
+        response.body_mut().with_config().limit(limit).read_to_vec()
+    };
+    let mut waits = waits.into_iter();
+    loop {
+        match (get(), waits.next()) {
+            (Err(ureq::Error::StatusCode(429 | 500..=599)), Some(wait)) => {
+                std::thread::sleep(std::time::Duration::from_secs(wait));
+            }
+            (result, _) => return result.map_err(|e| anyhow!("could not download {url}: {e}")),
+        }
+    }
+}
 pub(crate) fn fetch(name: &str) -> Result<Vec<u8>> {
     static DATA: OnceLock<BTreeMap<String, Source>> = OnceLock::new();
     let data = DATA.get_or_init(|| {
@@ -54,22 +80,7 @@ pub(crate) fn fetch(name: &str) -> Result<Vec<u8>> {
         check(&bytes, &source.sha256)?;
         return Ok(bytes);
     }
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .timeout_global(Some(std::time::Duration::from_secs(120)))
-        .tls_config(
-            ureq::tls::TlsConfig::builder()
-                .root_certs(ureq::tls::RootCerts::PlatformVerifier)
-                .build(),
-        )
-        .build()
-        .into();
-    let bytes = agent
-        .get(&source.url)
-        .call()?
-        .body_mut()
-        .with_config()
-        .limit(source.bytes)
-        .read_to_vec()?;
+    let bytes = download(&source.url, source.bytes, WAITS)?;
     check(&bytes, &source.sha256)?;
     store(&path, &bytes)?;
     Ok(bytes)
@@ -128,4 +139,52 @@ pub(super) fn lattice(i: usize) -> Result<Vec<u8>> {
         return Ok(out);
     }
     bail!("missing KAIST measurements")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Write;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Arc;
+
+    // Download from a server on this machine that answers with these statuses in turn.
+    // Returns the outcome and the number of requests it took.
+    fn attempt(statuses: &'static [u16]) -> (Result<Vec<u8>>, usize) {
+        let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/data", server.local_addr().unwrap());
+        let requests = Arc::new(AtomicUsize::new(0));
+        let count = requests.clone();
+        std::thread::spawn(move || {
+            for status in statuses {
+                let (mut stream, _) = server.accept().unwrap();
+                count.fetch_add(1, Ordering::SeqCst);
+                stream.read(&mut [0; 4096]).unwrap();
+                let head = format!("HTTP/1.1 {status} \r\ncontent-length: 3\r\n");
+                write!(stream, "{head}connection: close\r\n\r\ncut").unwrap();
+            }
+        });
+        let result = download(&url, 3, [0; 3]);
+        (result, requests.load(Ordering::SeqCst))
+    }
+
+    #[test]
+    fn busy_servers() {
+        for (statuses, tries) in [
+            (&[200][..], 1),
+            (&[429, 200], 2),
+            (&[503, 429, 500, 200], 4),
+        ] {
+            let (result, requests) = attempt(statuses);
+            assert_eq!(result.unwrap(), b"cut");
+            assert_eq!(requests, tries);
+        }
+        // Give up after four tries, or at once if waiting cannot help.
+        for (statuses, tries) in [(&[429, 429, 429, 429, 200][..], 4), (&[404, 200], 1)] {
+            let (result, requests) = attempt(statuses);
+            let error = result.unwrap_err().to_string();
+            assert!(error.contains(&statuses[0].to_string()), "{error}");
+            assert_eq!(requests, tries);
+        }
+    }
 }

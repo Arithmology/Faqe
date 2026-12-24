@@ -19,7 +19,23 @@ Install a binary, solve your own input, check an answer, judge a claim, read a b
 
 ## Install a prebuilt binary
 
-Open a successful `main` run of [Verify FAQE](https://github.com/Porismo/Faqe/actions/workflows/test.yml), which needs a GitHub sign-in to download from. Take `faqe-0.3.7-macos-15` for Apple silicon or `faqe-0.3.7-ubuntu-latest` for Linux on x86-64. Extract the ZIP and run these commands from the extracted directory.
+Every [release](https://github.com/Porismo/Faqe/releases) has ready-made programs. Download and unpack the latest ones on a Mac with Apple silicon:
+
+```sh
+curl -fLO https://github.com/Porismo/Faqe/releases/latest/download/faqe-macos-arm64.tar.gz
+tar -xzf faqe-macos-arm64.tar.gz
+cd faqe-macos-arm64
+```
+
+Or on Linux on x86-64:
+
+```sh
+curl -fLO https://github.com/Porismo/Faqe/releases/latest/download/faqe-linux-x86_64.tar.gz
+tar -xzf faqe-linux-x86_64.tar.gz
+cd faqe-linux-x86_64
+```
+
+Then install them from that directory:
 
 ```sh
 mkdir -p "$HOME/.local/bin"
@@ -27,7 +43,11 @@ install -m 755 faqe faqe-mcp "$HOME/.local/bin/"
 export PATH="$HOME/.local/bin:$PATH"
 ```
 
-Keep `$HOME/.local/bin` on your shell's path for later sessions. The binaries run without Python, Rust or quantum credentials.
+Keep `$HOME/.local/bin` on your shell's path for later sessions. The programs run without Python, Rust or quantum credentials.
+
+- **Mac.** The programs are tested on macOS 15. Apple has not notarized them, so macOS may block them if you download them in a web browser instead of with `curl`.
+- **Linux.** The programs need glibc 2.38 or newer, which Ubuntu 24.04 and Debian 13 have. On older systems, [build from source](../README.md#install).
+- **Checksums.** Each release lists them in `SHA256SUMS`. Download that file next to the archive and run `shasum -a 256 --ignore-missing -c SHA256SUMS`.
 
 ## Solve your own input
 
@@ -130,7 +150,7 @@ faqe benchmark all
 
 Compare `local` with `hardware` using the reported `metric`. For MaxCut a higher score is better, and for energy error a lower one is. A null hardware value means that no matching observation exists. `discovery` runs `backtracking`, `polynomial_learning`, `simon`, `amplitude_estimation` and `group_testing`.
 
-MaxCut, knapsack and discovery ship with the executable. Spin, nitrogen, random circuit sampling (RCS) and independent set download checksum-verified inputs on first use. The full KAIST download for independent set is about 704 MB.
+MaxCut, knapsack and discovery ship with the executable. Spin, nitrogen, random circuit sampling (RCS) and independent set download checksum-verified inputs on first use. If a server is too busy, FAQE tries again after 1, 5 and 25 seconds. The full KAIST download for independent set is about 704 MB.
 
 RCS computes probabilities from the original H2 gate programs. Without `--width` it runs all 60 circuits across six archives, about 14 MB in total. A full run can take minutes on Apple silicon and considerably longer on CPU alone.
 
