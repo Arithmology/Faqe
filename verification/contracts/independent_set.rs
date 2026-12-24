@@ -226,7 +226,10 @@ fn check_tally(edges: u8, weights: &[u64], tally: &Tally) {
             count += usize::from(tally.inside[a] + tally.inside[b] == 2);
         }
     }
-    assert!(tally.score[..] == expected[..]);
+    // One vertex at a time: comparing whole slices would make Kani unwind memcmp byte by byte.
+    for v in 0..4 {
+        assert!(tally.score[v] == expected[v]);
+    }
     assert!(tally.count == count);
     for i in 0..tally.count {
         let e = tally.list[i] as usize;
