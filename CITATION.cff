@@ -5,7 +5,7 @@ title: FAQE
 authors:
   - family-names: Kotila
     given-names: Mikko
-version: "0.3.6"
+version: "0.3.7"
 date-released: 2026-12-24
 license: MIT
 repository-code: "https://github.com/Porismo/Faqe"

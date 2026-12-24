@@ -95,7 +95,7 @@ The [benchmark data](src/faqe/data/NOTICE.md) keeps the terms of its sources. Io
 
 If you use FAQE in your research, please cite it. Both forms mirror [CITATION.cff](CITATION.cff), which also feeds **Cite this repository** on GitHub. There is no DOI yet.
 
-Kotila, M. (2026). FAQE (Version 0.3.6) [Computer software]. https://github.com/Porismo/Faqe
+Kotila, M. (2026). FAQE (Version 0.3.7) [Computer software]. https://github.com/Porismo/Faqe
 
 ```bibtex
 @software{Kotila_FAQE_2026,
@@ -104,7 +104,7 @@ Kotila, M. (2026). FAQE (Version 0.3.6) [Computer software]. https://github.com/
   month = dec,
   title = {{FAQE}},
   url = {https://github.com/Porismo/Faqe},
-  version = {0.3.6},
+  version = {0.3.7},
   year = {2026}
 }
 ```
