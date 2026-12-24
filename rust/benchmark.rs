@@ -86,10 +86,17 @@ fn cut() -> Result<Value> {
                 );
             }
             hw += scale(best);
+            let mut x = vec![0; graph.n];
+            let proof = optimization::exact::prove(graph.n, &graph.edges, &mut x);
+            let largest = optimization::weight(&graph.edges, &x);
+            ensure!(
+                proof.is_some() && (largest - graph.high).abs() < 1e-9,
+                "published maximum not proven"
+            );
         }
     }
     Ok(
-        json!({"cases":40,"metric":"fraction_of_cut_range","local":local/200.,"hardware":hw/40.,"scores":scores,"reference":1.0,"reference_method":"published maxima checked by elimination in the reference suite"}),
+        json!({"cases":40,"metric":"fraction_of_cut_range","local":local/200.,"hardware":hw/40.,"scores":scores,"reference":1.0,"reference_method":"published maxima, each proven by vertex elimination"}),
     )
 }
 fn pack() -> Result<Value> {

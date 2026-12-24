@@ -108,11 +108,13 @@ fn refined_cuts() {
         if n == 70 {
             assert!(refined.0 > raw.0);
             // Refinement is the default, and the unit of the weights does not matter.
+            // These graphs are too dense for a proof.
             for scale in [1., 2f64.powi(-200), 2f64.powi(200)] {
                 let edges: Vec<Edge> = edges.iter().map(|&(i, j, w)| (i, j, w * scale)).collect();
                 let out = solve(json!({"task":"maxcut","n":n,"edges":edges,"shots":300,"seed":n}))
                     .unwrap();
                 assert_eq!(out["answer"], json!(refined.1));
+                assert!(out["proof"].is_null());
             }
         }
     }
@@ -127,4 +129,73 @@ fn slow_cascade() {
     }
     let [raw, refined] = cuts(4096, &edges, 64);
     assert!(refined.0 > raw.0);
+    let out = solve(json!({"task":"maxcut","n":4096,"edges":edges,"shots":1})).unwrap();
+    assert!(out["proof"].is_object());
+}
+
+#[test]
+fn proven_cuts() {
+    let mut state = 8227u64;
+    let mut draw = move |k: usize| {
+        state = state.wrapping_mul(6364136223846793005).wrapping_add(1);
+        (state >> 33) as usize % k
+    };
+    for case in 0..240 {
+        // Small integers times a power of two, with zeros and parallel edges.
+        let n = 2 + case % 11;
+        let unit = 2f64.powi([0, -300, 300][case / 11 % 3]);
+        let edges: Vec<Edge> = (0..draw(4 * n))
+            .map(|_| {
+                let u = draw(n);
+                let v = (u + 1 + draw(n - 1)) % n;
+                (u, v, (draw(9) as f64 - 4.) * unit)
+            })
+            .collect();
+        // One sample is often not the largest cut, even after refinement.
+        let mut req = json!({"task":"maxcut","n":n,"edges":edges,"shots":1,"seed":case});
+        let out = solve(req.clone()).unwrap();
+        let x: Vec<u64> = serde_json::from_value(out["answer"].clone()).unwrap();
+        let largest = (0..1u64 << n)
+            .map(|s| value(&edges, &(0..n).map(|v| (s >> v) & 1).collect::<Vec<_>>()))
+            .fold(f64::NEG_INFINITY, f64::max);
+        assert_eq!(value(&edges, &x), largest);
+        assert_eq!(out["best"], largest);
+        let mut order: Vec<usize> =
+            serde_json::from_value(out["proof"]["elimination_order"].clone()).unwrap();
+        order.sort();
+        assert!(order.into_iter().eq(0..n));
+        req["refine"] = json!(false);
+        assert!(solve(req).unwrap()["proof"].is_null());
+    }
+}
+
+#[test]
+fn out_of_reach() {
+    let proof = |n: usize, edges: &[Edge]| {
+        solve(json!({"task":"maxcut","n":n,"edges":edges,"shots":1})).unwrap()["proof"].clone()
+    };
+    let clique = |n: usize| -> Vec<Edge> {
+        (0..n)
+            .flat_map(|i| (0..i).map(move |j| (i, j, 1.)))
+            .collect()
+    };
+    assert!(proof(23, &clique(23)).is_object());
+    assert!(proof(24, &clique(24)).is_null());
+    // Each half is within reach, but the tables of both exceed the memory limit.
+    let mut edges = clique(23);
+    edges.extend(clique(23).iter().map(|e| (e.0 + 23, e.1 + 23, e.2)));
+    assert!(proof(46, &edges).is_null());
+    // Exact sums with a weight of one take up to 128 bits, or just more than that.
+    for (count, power, fits) in [(3, 73, true), (4, 73, false), (1, 74, false)] {
+        let mut edges = vec![(0, 1, 1.)];
+        edges.extend((1..=count).map(|i| (i, i + 1, 2f64.powi(power))));
+        assert_eq!(proof(count + 2, &edges).is_object(), fits);
+    }
+    // Small tables, but thousands of them meet at one vertex of the clique.
+    let mut edges = clique(20);
+    edges.extend((20..4096).flat_map(|i| (0..3).map(move |j| (i, (i * (j + 1) + j) % 20, 1.))));
+    assert!(proof(4096, &edges).is_null());
+    for n in [1, 4096] {
+        assert!(proof(n, &[]).is_object());
+    }
 }

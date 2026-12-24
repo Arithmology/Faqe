@@ -21,14 +21,14 @@ Split 34 vertices into two sides so that as many of the 49 edges as possible run
 
 ```console
 $ faqe solve < examples/cut.json
-{"answer":[0,0,0,0,1,0,0,0,1,0,0,0,0,1,1,0,1,0,0,1,1,0,1,1,1,1,1,1,1,1,0,1,1,1],"best":42.0,"mode":"solve","task":"maxcut"}
+{"answer":[0,0,0,0,1,0,0,0,1,0,0,0,0,1,1,0,1,0,0,1,1,0,1,1,1,1,1,1,1,1,0,1,1,1],"best":42.0,"mode":"solve","proof":{"elimination_order":[2,8,1,10,12,15,21,22,24,26,29,32,16,0,7,19,17,5,27,20,11,28,14,25,9,6,13,33,3,4,18,23,30,31]},"task":"maxcut"}
 ```
 
-Forty-two edges cross. The seven dotted ones do not.
+Forty-two edges cross. The seven dotted ones do not. The `proof` shows that no other split does better, and [anyone can check it](docs/guide.md#check-a-maxcut-proof) without FAQE.
 
 ## Status
 
-- **Version.** 0.3.3, pre-1.0.
+- **Version.** 0.3.4, pre-1.0.
 - **Maturity.** Actively maintained. Requests and results can still change between minor versions.
 - **Platforms.** macOS 15 on Apple silicon and Linux on x86-64, both tested by [CI](https://github.com/Porismo/Faqe/actions/workflows/test.yml).
 - **Maintainer.** [Mikko Kotila](https://github.com/mikkokotila), as part of [Porismo](https://github.com/Porismo).
@@ -64,10 +64,11 @@ The first prints `"best":6.0` for a graph with four vertices. The second takes a
 | Solve your own input | `faqe solve < request.json` |
 | See the request format and an example of each task | `faqe catalog` |
 | Try all eleven tasks | `faqe example` |
+| Check a MaxCut proof without FAQE | `python verification/proof.py request.json answer.json` |
 | Compare every task with its archive | `faqe benchmark all` |
 | Serve the solvers to an agent | `faqe mcp` |
 
-The tasks are `maxcut`, `independent_set`, `knapsack`, `spin`, `nitrogen`, `rcs`, `backtracking`, `polynomial_learning`, `simon`, `amplitude_estimation` and `group_testing`. The first three are heuristics, so their answers are good but not proved optimal.
+The tasks are `maxcut`, `independent_set`, `knapsack`, `spin`, `nitrogen`, `rcs`, `backtracking`, `polynomial_learning`, `simon`, `amplitude_estimation` and `group_testing`. `maxcut` proves that no cut weighs more when the graph is within reach. `independent_set` and `knapsack` are heuristics, so their answers are good but not proved optimal.
 
 **Full documentation:** [Guide](docs/guide.md) · [Reference](docs/reference.md) · [All pages](docs/README.md)
 

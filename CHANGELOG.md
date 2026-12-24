@@ -4,6 +4,12 @@ What changed, newest first. Dates are those of the merge.
 
 [README](README.md) · [Documentation](docs/README.md) · [Contributing](CONTRIBUTING.md)
 
+## 0.3.4
+
+### 2026-12-24
+
+- MaxCut finds the largest cut of every graph within reach and returns a proof. [A checker](verification/proof.py) confirms it without FAQE ([#17](https://github.com/Porismo/Faqe/pull/17)).
+
 ## 0.3.3
 
 ### 2026-12-24
