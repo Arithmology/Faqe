@@ -10,6 +10,8 @@ What changed, newest first. Dates are those of the merge.
 
 - `maxcut` finds larger cuts on graphs that are out of reach for a proof. It now reaches the best cuts published from IBM hardware on [three graphs](https://arxiv.org/abs/2406.01743) with 120 and 156 vertices, where 0.3.6 was one short on two. Such a graph takes up to half a second longer ([#23](https://github.com/Porismo/Faqe/pull/23)).
 - FAQE judged 82 more [published results](docs/claims.md) from quantum hardware. 53 come from submissions that QOBLIB had not accepted yet and 29 from two neutral-atom machines. 64 are best possible and 18 are beaten ([#22](https://github.com/Porismo/Faqe/pull/22)).
+- A download that a busy server refuses is tried up to three more times ([#24](https://github.com/Porismo/Faqe/pull/24)).
+- [The guide](docs/guide.md#install-a-prebuilt-binary) installs the programs from the latest release, which needs no GitHub account ([#24](https://github.com/Porismo/Faqe/pull/24)).
 
 ## 0.3.6
 
