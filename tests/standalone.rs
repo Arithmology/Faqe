@@ -1,5 +1,5 @@
 #![forbid(unsafe_code)]
-use faqe::{catalog, example, solve, TASKS};
+use faqe::{catalog, example, judge, solve, TASKS};
 use serde_json::{json, Value};
 
 #[test]
@@ -139,8 +139,8 @@ fn numbers(mut state: u64) -> impl FnMut(usize) -> usize {
         (state >> 33) as usize % k
     }
 }
-fn checked_order(out: &Value, n: usize) {
-    let order = out["proof"]["elimination_order"].clone();
+fn checked_order(out: &Value, kind: &str, n: usize) {
+    let order = out["proof"][kind].clone();
     let mut order: Vec<usize> = serde_json::from_value(order).unwrap();
     order.sort();
     assert!(order.into_iter().eq(0..n));
@@ -169,7 +169,7 @@ fn proven_cuts() {
             .fold(f64::NEG_INFINITY, f64::max);
         assert_eq!(value(&edges, &x), largest);
         assert_eq!(out["best"], largest);
-        checked_order(&out, n);
+        checked_order(&out, "elimination_order", n);
         req["refine"] = json!(false);
         assert!(solve(req).unwrap()["proof"].is_null());
     }
@@ -229,23 +229,269 @@ fn proven_sets() {
         assert!(independent(answer.iter().map(|v| 1 << v).sum()));
         assert_eq!(Some(answer.len() as u32), largest);
         assert_eq!(out["best"], answer.len());
-        checked_order(&out, n);
+        checked_order(&out, "elimination_order", n);
     }
     // A set of every third vertex of a long path is maximal, but every second one is best.
     let path: Vec<_> = (1..4096).map(|v| (v - 1, v)).collect();
     let out = solve(json!({"task":"independent_set","n":4096,"edges":path})).unwrap();
     assert_eq!(out["best"], 2048);
-    // A dense graph is out of reach. Its answer is still independent.
-    let edges: Vec<_> = (0..60usize)
-        .flat_map(|u| (0..u).map(move |v| (u, v)))
-        .filter(|_| draw(2) == 0)
+}
+
+// The size of a largest independent set of free vertices, by trying both choices for each.
+fn plain_search(near: &[u64], free: u64) -> usize {
+    if free == 0 {
+        return 0;
+    }
+    let v = free.trailing_zeros() as usize;
+    let rest = free & (free - 1);
+    let with = 1 + plain_search(near, rest & !near[v]);
+    if rest & near[v] == 0 {
+        with
+    } else {
+        with.max(plain_search(near, rest))
+    }
+}
+fn set_answer(n: usize, edges: &[(usize, usize)]) -> (Value, usize) {
+    let out = solve(json!({"task":"independent_set","n":n,"edges":edges})).unwrap();
+    let answer: Vec<usize> = serde_json::from_value(out["answer"].clone()).unwrap();
+    assert!(answer.windows(2).all(|w| w[0] < w[1]) && answer.iter().all(|&v| v < n));
+    let mut chosen = vec![false; n];
+    answer.iter().for_each(|&v| chosen[v] = true);
+    assert!(!edges.iter().any(|&(u, v)| chosen[u] && chosen[v]));
+    assert_eq!(out["best"], answer.len());
+    (out, answer.len())
+}
+
+#[test]
+fn searched_sets() {
+    let mut draw = numbers(5309);
+    let mut searched = 0;
+    for case in 0..240 {
+        // From a third of all edges up to all of them, some of them twice.
+        let (n, share) = (1 + draw(64), 7 + case % 15);
+        let mut near = vec![0; n];
+        let mut edges = vec![];
+        for (u, v) in (0..n).flat_map(|u| (0..u).map(move |v| (u, v))) {
+            if draw(21) < share {
+                near[u] |= 1 << v;
+                near[v] |= 1 << u;
+                edges.extend([(v, u), (u, v)].iter().take(1 + draw(8) / 7));
+            }
+        }
+        let (out, size) = set_answer(n, &edges);
+        assert_eq!(size, plain_search(&near, u64::MAX >> (64 - n)));
+        if out["proof"]["elimination_order"].is_null() {
+            checked_order(&out, "search_order", n);
+            searched += 1;
+        }
+    }
+    assert!(searched > 120, "{searched}");
+    // Two of the 120 pairs of 16 numbers are joined if they share none. A largest set has the
+    // 15 pairs with one number.
+    let pairs: Vec<_> = (0..16).flat_map(|a| (0..a).map(move |b| [a, b])).collect();
+    let apart = |u: usize, v: usize| pairs[u].iter().all(|a| !pairs[v].contains(a));
+    let all = |n: usize| (0..n).flat_map(|u| (0..u).map(move |v| (u, v)));
+    let joined: Vec<_> = all(120).filter(|&(u, v)| apart(u, v)).collect();
+    // A side of 4,000 vertices, each joined to all 25 on the other side.
+    let sides: Vec<_> = (0..4000)
+        .flat_map(|u| (4000..4025).map(move |v| (u, v)))
         .collect();
-    let out = solve(json!({"task":"independent_set","n":60,"edges":edges})).unwrap();
+    // Separate cliques of 48 vertices, and one of 16.
+    let cliques: Vec<_> = (0..4096usize)
+        .flat_map(|u| (u / 48 * 48..u).map(move |v| (u, v)))
+        .collect();
+    for (n, edges, best) in [(120, joined, 15), (4025, sides, 4000), (4096, cliques, 86)] {
+        let (out, size) = set_answer(n, &edges);
+        assert_eq!(size, best);
+        checked_order(&out, "search_order", n);
+    }
+    // Too large to settle. The answer is still independent, and no vertex can join it.
+    let edges: Vec<_> = all(400).filter(|_| draw(10) == 0).collect();
+    let (out, _) = set_answer(400, &edges);
     assert!(out["proof"].is_null());
     let answer: Vec<usize> = serde_json::from_value(out["answer"].clone()).unwrap();
-    assert!(!edges
-        .iter()
-        .any(|(u, v)| answer.contains(u) && answer.contains(v)));
+    let near = |u, v| edges.contains(&(usize::max(u, v), usize::min(u, v)));
+    assert!((0..400).all(|u| answer.iter().any(|&v| u == v || near(u, v))));
+}
+
+fn ruling(request: &Value, claim: Value) -> Value {
+    let out = judge(json!({"request":request,"claim":claim})).unwrap();
+    let own = solve(request.clone()).unwrap();
+    // The claim does not change FAQE's own answer.
+    for part in ["task", "best", "answer", "proof"] {
+        assert_eq!(out[part], own[part]);
+    }
+    assert_eq!(out["mode"], "judge");
+    assert!(out["reason"].as_str().is_some_and(|r| !r.is_empty()));
+    out
+}
+
+#[test]
+fn judged_claims() {
+    let mut draw = numbers(31337);
+    let mut count = std::collections::BTreeMap::new();
+    for case in 0..600 {
+        let n = 2 + draw(6);
+        let edges: Vec<(usize, usize, usize)> = (0..draw(2 * n))
+            .map(|_| {
+                let u = draw(n);
+                (u, (u + 1 + draw(n - 1)) % n, draw(5))
+            })
+            .collect();
+        let amounts: Vec<Vec<usize>> = (0..3).map(|_| (0..n).map(|_| draw(9)).collect()).collect();
+        let sum = |a: &[usize], x: &[usize]| a.iter().zip(x).map(|(a, x)| a * x).sum::<usize>();
+        // What a choice of vertices or items is worth, if it is allowed.
+        let worth = |x: &[usize]| match case % 3 {
+            0 => Some(edges.iter().filter(|e| x[e.0] != x[e.1]).map(|e| e.2).sum()),
+            1 => (!edges.iter().any(|e| x[e.0] + x[e.1] == 2)).then(|| x.iter().sum()),
+            _ => amounts[1..]
+                .iter()
+                .all(|w| sum(w, x) <= 10)
+                .then(|| sum(&amounts[0], x)),
+        };
+        let pairs: Vec<_> = edges.iter().map(|e| (e.0, e.1)).collect();
+        let request = match case % 3 {
+            0 => json!({"task":"maxcut","n":n,"edges":edges}),
+            1 => json!({"task":"independent_set","n":n,"edges":pairs}),
+            _ => {
+                json!({"task":"knapsack","values":amounts[0],"weights":amounts[1..],"capacity":[10, 10]})
+            }
+        };
+        let choice = |s: usize| (0..n).map(|v| s >> v & 1).collect::<Vec<_>>();
+        let best: usize = (0..1 << n).filter_map(|s| worth(&choice(s))).max().unwrap();
+        let x = choice(draw(1 << n));
+        let answer = match case % 3 {
+            1 => json!((0..n).filter(|&v| x[v] == 1).collect::<Vec<_>>()),
+            _ => json!(x),
+        };
+        let stated = best + 1 - draw(3).min(best);
+        let compared = |v: usize| match v.cmp(&best) {
+            std::cmp::Ordering::Less => "beaten",
+            std::cmp::Ordering::Equal => "best_possible",
+            std::cmp::Ordering::Greater => "impossible",
+        };
+        for (claim, claimed, verdict) in [
+            (json!({"value":stated}), Some(stated), compared(stated)),
+            (
+                json!({"answer":answer}),
+                worth(&x),
+                worth(&x).map_or("invalid", compared),
+            ),
+            (
+                json!({"answer":answer,"value":stated}),
+                Some(stated),
+                if worth(&x) == Some(stated) {
+                    compared(stated)
+                } else {
+                    "invalid"
+                },
+            ),
+        ] {
+            let out = ruling(&request, claim.clone());
+            assert_eq!(out["verdict"], verdict, "{request} {claim}");
+            assert_eq!(out["claimed"].as_f64(), claimed.map(|v| v as f64));
+            *count.entry(verdict).or_insert(0) += 1;
+        }
+    }
+    assert!(
+        count.len() == 4 && count.values().all(|&c| c > 100),
+        "{count:?}"
+    );
+}
+
+#[test]
+fn special_claims() {
+    let path = json!({"task":"independent_set","n":3,"edges":[[0, 1], [1, 2]]});
+    let pack = json!({"task":"knapsack","values":[5, 4],"weights":[[2, 3]],"capacity":[4]});
+    let cut = json!({"task":"maxcut","n":3,"edges":[[0, 1, 0.1], [1, 2, 0.7]]});
+    for (request, claim, reason) in [
+        (
+            &path,
+            json!({"answer":[0, 1]}),
+            "an edge joins vertices 0 and 1",
+        ),
+        (
+            &path,
+            json!({"answer":[0, 0]}),
+            "the answer must list different numbers below 3",
+        ),
+        (
+            &path,
+            json!({"answer":[0, 3]}),
+            "the answer must list different numbers below 3",
+        ),
+        (
+            &path,
+            json!({"answer":[-1]}),
+            "the answer must list different numbers below 3",
+        ),
+        (
+            &path,
+            json!({"answer":[0],"value":2}),
+            "the answer is worth 1, not 2",
+        ),
+        (
+            &pack,
+            json!({"answer":[1, 1]}),
+            "the items do not fit into resource 0",
+        ),
+        (
+            &pack,
+            json!({"answer":[2, 0]}),
+            "the answer must take every item 0 or 1 times",
+        ),
+        (
+            &pack,
+            json!({"answer":[1]}),
+            "the answer must take every item 0 or 1 times",
+        ),
+        (
+            &cut,
+            json!({"answer":[1, -1, 1]}),
+            "the answer must give every vertex side 0 or 1",
+        ),
+        (
+            &cut,
+            json!({"answer":[1, 0]}),
+            "the answer must give every vertex side 0 or 1",
+        ),
+    ] {
+        let out = ruling(request, claim);
+        assert_eq!(
+            (&out["verdict"], &out["reason"]),
+            (&json!("invalid"), &json!(reason))
+        );
+    }
+    // Binary64 numbers add up to 0.7999999999999999 here. A paper would say 0.8.
+    for value in [0.8, 0.7999999999999999] {
+        let out = ruling(&cut, json!({"answer":[1, 0, 1],"value":value}));
+        assert_eq!(out["verdict"], "best_possible");
+        assert_eq!(out["claimed"], value);
+    }
+    // Without an exact search nothing is ruled out, but a better answer still counts.
+    let mut raw = cut.clone();
+    raw["refine"] = json!(false);
+    for (value, verdict) in [(0.7, "beaten"), (0.8, "open"), (0.9, "open")] {
+        assert_eq!(ruling(&raw, json!({"value":value}))["verdict"], verdict);
+    }
+    let claim = json!({"value":1});
+    for case in [
+        json!(null),
+        json!({}),
+        json!({"request":path}),
+        json!({"claim":claim}),
+        json!({"request":path,"claim":{}}),
+        json!({"request":path,"claim":{"answer":null}}),
+        json!({"request":path,"claim":{"answers":[1]}}),
+        json!({"request":path,"claim":{"answer":[0.5]}}),
+        json!({"request":path,"claim":claim,"seed":1}),
+        json!({"request":{"task":"independent_set","n":2,"edges":[[0, 2]]},"claim":{"answer":[0]}}),
+        json!({"request":{"task":"maxcut","n":2,"edges":[[0, 2, 1]]},"claim":{"answer":[0, 1]}}),
+        json!({"request":{"task":"knapsack","values":[1],"weights":[[1, 2]],"capacity":[1]},"claim":{"answer":[1]}}),
+        json!({"request":{"task":"spin","times":[1]},"claim":claim}),
+    ] {
+        assert!(judge(case.clone()).is_err(), "accepted {case}");
+    }
 }
 
 #[test]

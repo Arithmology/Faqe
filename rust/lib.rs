@@ -4,6 +4,7 @@ pub mod chemistry;
 mod circuits;
 pub use circuits::archive as rcs;
 mod discovery;
+mod judge;
 #[path = "../src/faqe/native/kernels.rs"]
 mod kernels;
 #[allow(dead_code)]
@@ -13,6 +14,7 @@ mod optimization;
 mod random;
 mod server;
 pub use benchmark::benchmark;
+pub use judge::judge;
 pub use server::serve;
 
 use anyhow::{ensure, Context, Result};

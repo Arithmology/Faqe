@@ -8,11 +8,16 @@ fn execute() -> Result<()> {
     let answer = match command.as_str() {
         "catalog" => faqe::catalog(),
         "mcp" => return faqe::serve(),
-        "solve" => {
+        "solve" | "judge" => {
             let mut bytes = Vec::new();
             std::io::stdin().take(16 << 20).read_to_end(&mut bytes)?;
             ensure!(bytes.len() < 16 << 20, "request too large");
-            faqe::solve(serde_json::from_slice(&bytes)?)?
+            let input = serde_json::from_slice(&bytes)?;
+            if command == "solve" {
+                faqe::solve(input)?
+            } else {
+                faqe::judge(input)?
+            }
         }
         "example" => {
             let name = args.next().unwrap_or("all".to_owned());
@@ -60,10 +65,10 @@ fn execute() -> Result<()> {
             return Ok(());
         }
         "--help" | "-h" => {
-            println!("faqe catalog | solve < request.json | example [task] | benchmark task [--width n] | mcp");
+            println!("faqe catalog | solve < request.json | judge < claim.json | example [task] | benchmark task [--width n] | mcp");
             return Ok(());
         }
-        _ => bail!("expected catalog, solve, example, benchmark or mcp"),
+        _ => bail!("expected catalog, solve, judge, example, benchmark or mcp"),
     };
     ensure!(args.next().is_none(), "unexpected argument");
     println!("{answer}");

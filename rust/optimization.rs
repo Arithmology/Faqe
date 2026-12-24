@@ -3,6 +3,7 @@ use crate::lattice::engine;
 use anyhow::{ensure, Result};
 use serde_json::{json, Value};
 use std::collections::HashSet;
+mod cliques;
 pub(crate) mod exact;
 mod prices;
 pub type Edge = (usize, usize, f64);
@@ -83,7 +84,10 @@ pub fn independent(n: usize, edges: &[(usize, usize)], seed: u64) -> Result<Valu
             }
         }
     }
-    let proof = exact::set(n, edges, &mut picked).map(|order| json!({"elimination_order":order}));
+    // Few edges suit the elimination, many the search.
+    let proof = exact::set(n, edges, &mut picked)
+        .map(|order| json!({"elimination_order":order}))
+        .or_else(|| cliques::set(near, &mut picked).map(|order| json!({"search_order":order})));
     let answer = (0..n).filter(|&i| picked[i] == 1).collect::<Vec<_>>();
     Ok(json!({"best":answer.len(),"answer":answer,"proof":proof}))
 }

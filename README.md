@@ -8,6 +8,8 @@ How close can a laptop get to a result measured on quantum hardware? A published
 
 A quantum SDK lets you submit a job to hardware. FAQE goes the other way: it solves the same task on your machine, offline and without credentials, and scores both results with the same metric.
 
+FAQE can also settle a claim. Of 70 [published hardware results](docs/claims.md) on independent sets, it proved that 56 are best possible and found a better answer for the other 14. Anyone can check each verdict without FAQE.
+
 **What it leaves out.** FAQE never submits a quantum job. Each benchmark measures one outcome, such as cut weight or energy error. Some comparisons cover only a published special case, and backtracking has no matching hardware result. The [evidence limits](docs/discovery.md) are stated per task.
 
 ## Demonstration
@@ -28,7 +30,7 @@ Forty-two edges cross. The seven dotted ones do not. The `proof` shows that no o
 
 ## Status
 
-- **Version.** 0.3.5, pre-1.0.
+- **Version.** 0.3.6, pre-1.0.
 - **Maturity.** Actively maintained. Requests and results can still change between minor versions.
 - **Platforms.** macOS 15 on Apple silicon and Linux on x86-64, both tested by [CI](https://github.com/Porismo/Faqe/actions/workflows/test.yml).
 - **Maintainer.** [Mikko Kotila](https://github.com/mikkokotila), as part of [Porismo](https://github.com/Porismo).
@@ -62,13 +64,14 @@ The first prints `"best":6.0` for a graph with four vertices. The second takes a
 | To | Run |
 | --- | --- |
 | Solve your own input | `faqe solve < request.json` |
+| Judge an answer that someone else claims | `faqe judge < claim.json` |
 | See the request format and an example of each task | `faqe catalog` |
 | Try all eleven tasks | `faqe example` |
 | Check an answer without FAQE | `python verification/proof.py request.json answer.json` |
 | Compare every task with its archive | `faqe benchmark all` |
 | Serve the solvers to an agent | `faqe mcp` |
 
-The tasks are `maxcut`, `independent_set`, `knapsack`, `spin`, `nitrogen`, `rcs`, `backtracking`, `polynomial_learning`, `simon`, `amplitude_estimation` and `group_testing`. The first three prove that no answer is better when the problem is within reach. For all tasks but `nitrogen` and `rcs`, a [checker](docs/guide.md#check-an-answer) confirms an answer without FAQE.
+The tasks are `maxcut`, `independent_set`, `knapsack`, `spin`, `nitrogen`, `rcs`, `backtracking`, `polynomial_learning`, `simon`, `amplitude_estimation` and `group_testing`. The first three prove that no answer is better when the problem is within reach, so `faqe judge` can [rule on a claim](docs/guide.md#judge-a-claim) about them. For all tasks but `nitrogen` and `rcs`, a [checker](docs/guide.md#check-an-answer) confirms an answer without FAQE.
 
 **Full documentation:** [Guide](docs/guide.md) · [Reference](docs/reference.md) · [All pages](docs/README.md)
 

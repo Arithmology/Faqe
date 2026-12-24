@@ -1,6 +1,7 @@
-"""Check a FAQE answer. Needs only Python and runs no FAQE code.
+"""Check a FAQE answer or verdict. Needs only Python and runs no FAQE code.
 
 python verification/proof.py request.json answer.json
+python verification/proof.py claim.json verdict.json
 """
 
 import json
@@ -12,11 +13,17 @@ from pathlib import Path
 PI = Decimal("3.14159265358979323846264338327950288419716939937510582097494")
 
 
-def hint(answer, kind):
+def hint(answer):
     """The proof only makes a check quick. A wrong one cannot make it pass."""
     if answer.get("proof") is None:
         raise ValueError("this answer carries no proof")
-    return answer["proof"][kind]
+    return answer["proof"]
+
+
+def places(order, n):
+    if sorted(order) != list(range(n)):
+        raise ValueError("the order must name every vertex once")
+    return {v: i for i, v in enumerate(order)}
 
 
 def distinct(values, size):
@@ -34,9 +41,7 @@ def largest(n, edges, order, gain=0):
     once, when its first end goes. Any order gives the same result, but a poor one takes
     far longer.
     """
-    if sorted(order) != list(range(n)):
-        raise ValueError("the order must name every vertex once")
-    turn = {v: i for i, v in enumerate(order)}
+    turn = places(order, n)
     near = [{} for _ in range(n)]
     for u, v, one, both in edges:
         u, v = sorted((u, v), key=turn.get)
@@ -70,57 +75,116 @@ def largest(n, edges, order, gain=0):
     return total
 
 
-def maxcut(request, answer):
-    order = hint(answer, "elimination_order")
-    n, x = request["n"], answer["answer"]
-    if len(x) != n or not {*x} <= {0, 1}:
+def larger(n, edges, order, size):
+    """Whether some independent set has more than size vertices.
+
+    An independent set has at most one vertex in each clique. So take size cliques out of
+    the vertices. A larger set needs one of those left over. Try each of them in turn, which
+    rules out its neighbors and leaves one vertex less to find. Any order gives the same
+    result, but a poor one takes far longer.
+    """
+    turn = places(order, n)
+    # Bit j of near[i] says whether an edge joins the vertices in places i and j.
+    near = [0] * n
+    for u, v in edges:
+        near[turn[u]] |= 1 << turn[v]
+        near[turn[v]] |= 1 << turn[u]
+    stack = [((1 << n) - 1, size)]
+    while stack:
+        free, size = stack.pop()
+        rest = free
+        for _ in range(size):
+            clique = rest
+            while clique:
+                first = clique & -clique
+                rest ^= first
+                clique = (clique ^ first) & near[first.bit_length() - 1]
+        if rest and size == 0:
+            return True
+        while rest:
+            i = rest.bit_length() - 1
+            rest ^= 1 << i
+            free ^= 1 << i
+            stack.append((free & ~near[i], size - 1))
+    return False
+
+
+def exact_weights(request):
+    # FAQE reads every weight as a binary64 number.
+    return [Fraction(float(w)) for _, _, w in request["edges"]]
+
+
+def rounding(request):
+    """The most that a rounded sum of weights may be off. Everything else here is exact."""
+    if request["task"] != "maxcut":
+        return 0
+    return sum(map(abs, exact_weights(request))) / 10**9
+
+
+def cut_value(request, x):
+    if len(x) != request["n"] or not {*x} <= {0, 1}:
         raise ValueError("the answer must give every vertex side 0 or 1")
-    # A binary64 weight is an integer over a power of two, so all of them share the largest
-    # of those powers. In that unit every weight is an integer and every sum is exact.
-    ratios = [float(w).as_integer_ratio() for _, _, w in request["edges"]]
-    unit = max((d for _, d in ratios), default=1)
+    edges = zip(request["edges"], exact_weights(request))
+    return sum((w for (u, v, _), w in edges if x[u] != x[v]), Fraction(0))
+
+
+def maxcut(request, answer):
+    order = hint(answer)["elimination_order"]
+    cut = cut_value(request, answer["answer"])
+    if not abs(answer["best"] - cut) <= rounding(request):
+        raise ValueError(f"the answer weighs {float(cut)}, not {answer['best']}")
+    # A binary64 number is an integer over a power of two, so all weights share the largest
+    # of those powers. In that unit every weight is an integer.
+    weights = exact_weights(request)
+    unit = max((w.denominator for w in weights), default=1)
     edges = [
-        (u, v, a * (unit // d), 0)
-        for (u, v, _), (a, d) in zip(request["edges"], ratios)
+        (u, v, int(w * unit), 0) for (u, v, _), w in zip(request["edges"], weights)
     ]
-    cut = sum(w for u, v, w, _ in edges if x[u] != x[v])
-    # FAQE reports a rounded sum. Everything else here is exact.
-    slack = 1e-9 * (sum(abs(w) for _, _, w, _ in edges) / unit)
-    if not abs(answer["best"] - cut / unit) <= slack:
-        raise ValueError(f"the answer weighs {cut / unit}, not {answer['best']}")
-    if cut != largest(n, edges, order):
+    if cut * unit != largest(request["n"], edges, order):
         raise ValueError("a larger cut exists")
-    return f"No cut weighs more than {cut / unit}."
+    return f"No cut weighs more than {float(cut)}."
+
+
+def set_value(request, vertices):
+    chosen = {*distinct(vertices, request["n"])}
+    if any(u in chosen and v in chosen for u, v in request["edges"]):
+        raise ValueError("an edge joins two vertices of the answer")
+    return len(chosen)
 
 
 def independent_set(request, answer):
-    order = hint(answer, "elimination_order")
-    n, chosen = request["n"], {*distinct(answer["answer"], request["n"])}
-    if any(u in chosen and v in chosen for u, v in request["edges"]):
-        raise ValueError("an edge joins two vertices of the answer")
-    if answer["best"] != len(chosen):
-        raise ValueError(f"the answer has {len(chosen)} vertices, not {answer['best']}")
-    # Take one off for every edge inside a choice. Dropping an end of each such edge then
-    # costs nothing, so the largest total is the size of the largest independent set.
-    edges = [(u, v, 0, -1) for u, v in request["edges"]]
-    if len(chosen) != largest(n, edges, order, gain=1):
+    n, proof = request["n"], hint(answer)
+    size = set_value(request, answer["answer"])
+    if answer["best"] != size:
+        raise ValueError(f"the answer has {size} vertices, not {answer['best']}")
+    if "search_order" in proof:
+        more = larger(n, request["edges"], proof["search_order"], size)
+    else:
+        # Take one off for every edge inside a choice. Dropping an end of each such edge then
+        # costs nothing, so the largest total is the size of the largest independent set.
+        edges = [(u, v, 0, -1) for u, v in request["edges"]]
+        more = size != largest(n, edges, proof["elimination_order"], gain=1)
+    if more:
         raise ValueError("a larger independent set exists")
-    return f"No independent set has more than {len(chosen)} vertices."
+    return f"No independent set has more than {size} vertices."
 
 
 def dot(a, b):
     return sum(x * y for x, y in zip(a, b))
 
 
-def knapsack(request, answer):
-    prices = hint(answer, "prices")
-    values, weights, capacity = (request[k] for k in ("values", "weights", "capacity"))
-    x = answer["answer"]
-    if len(x) != len(values) or not {*x} <= {0, 1}:
+def pack_value(request, x):
+    if len(x) != len(request["values"]) or not {*x} <= {0, 1}:
         raise ValueError("the answer must take every item 0 or 1 times")
-    if any(dot(x, w) > c for w, c in zip(weights, capacity)):
+    if any(dot(x, w) > c for w, c in zip(request["weights"], request["capacity"])):
         raise ValueError("the items do not fit")
-    best = dot(x, values)
+    return dot(x, request["values"])
+
+
+def knapsack(request, answer):
+    prices = hint(answer)["prices"]
+    values, weights, capacity = (request[k] for k in ("values", "weights", "capacity"))
+    best = pack_value(request, answer["answer"])
     if best != answer["best"]:
         raise ValueError(f"the items are worth {best}, not {answer['best']}")
     if len(prices) != len(capacity) or not all(0 <= p < float("inf") for p in prices):
@@ -295,11 +359,51 @@ CHECKS = dict(
 )
 
 
+VALUES = dict(maxcut=cut_value, independent_set=set_value, knapsack=pack_value)
+
+
+def judge(request, claim, ruling):
+    """Reach the verdict again from the claim, FAQE's answer and its proof."""
+    value, slack = VALUES[request["task"]], rounding(request)
+    best = value(request, ruling["answer"])
+    if not abs(ruling["best"] - best) <= slack:
+        raise ValueError(f"FAQE's answer is not worth {ruling['best']}")
+    limit = ""
+    if ruling["proof"] is not None:
+        limit = " " + CHECKS[request["task"]](request, ruling)
+    claimed, broken = claim.get("value"), None
+    if claim.get("answer") is not None:
+        try:
+            found = value(request, claim["answer"])
+            if claimed is None:
+                claimed = found
+            elif not abs(claimed - found) <= slack:
+                broken = "its answer is not worth what it says"
+        except ValueError as error:
+            broken = error
+    ahead = 0 if broken else Fraction(claimed) - best
+    if broken:
+        verdict, words = "invalid", f"The claim is invalid: {broken}."
+    elif ahead < -slack:
+        verdict, words = "beaten", "The claim is beaten by FAQE's answer."
+    elif not limit:
+        raise ValueError("nothing rules out a better answer than the claim")
+    elif ahead > slack:
+        verdict, words = "impossible", "The claim is impossible."
+    else:
+        verdict, words = "best_possible", "The claim is the best possible."
+    if ruling["verdict"] != verdict:
+        raise ValueError(f"the claim is {verdict}, not {ruling['verdict']}")
+    return words + limit
+
+
 def check(request, answer):
     """Return what the answer proves, in words. Raise ValueError if it does not hold.
 
-    The request must be one that FAQE accepts.
+    The request must be one that FAQE accepts, or one with a claim and the verdict on it.
     """
+    if "claim" in request:
+        return judge(request["request"], request["claim"], answer)
     if request["task"] not in CHECKS:
         raise ValueError(f"{request['task']} answers cannot be checked")
     with localcontext() as context:
