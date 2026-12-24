@@ -30,8 +30,8 @@ GRAPHS = {
 
 
 def fetch(url):
-    # GitHub now and then turns down requests that come from a busy address.
-    for wait in (1, 5, 25):
+    # GitHub now and then turns down requests from a busy address. Users report about a minute.
+    for wait in (5, 20, 60):
         try:
             return urlopen(url, timeout=60).read()
         except OSError:

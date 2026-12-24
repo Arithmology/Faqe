@@ -38,8 +38,9 @@ fn store(path: &std::path::Path, bytes: &[u8]) -> Result<()> {
     }
     Ok(result?)
 }
-// A busy server turns requests away. Wait this many seconds before each further try.
-const WAITS: [u64; 3] = [1, 5, 25];
+// A busy server turns requests away. Users report that GitHub does so for about a minute.
+// Wait this many seconds before each further try.
+const WAITS: [u64; 3] = [5, 20, 60];
 fn download(url: &str, limit: u64, waits: [u64; 3]) -> Result<Vec<u8>> {
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_global(Some(std::time::Duration::from_secs(120)))
