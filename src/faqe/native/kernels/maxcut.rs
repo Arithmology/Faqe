@@ -98,6 +98,36 @@ pub(crate) fn flip(v: usize, near: &[Link], sides: &mut [u8], gains: &mut [i64])
     }
 }
 
+// Move v back to its old side, and with it every changed vertex connected to it through
+// others. The list gets them all. Returns their number and what they add to the cut.
+#[allow(dead_code)]
+pub(crate) fn retreat<'a>(
+    v: usize,
+    near: impl Fn(usize) -> &'a [Link],
+    old: &[u8],
+    new: &mut [u8],
+    gains: &mut [i64],
+    list: &mut [u32],
+) -> (usize, i64) {
+    let mut won = gains[v];
+    flip(v, near(v), new, gains);
+    list[0] = v as u32;
+    let (mut next, mut size) = (0, 1);
+    while next < size {
+        for &(u, _) in near(list[next] as usize) {
+            let i = u as usize;
+            if old[i] != new[i] {
+                won += gains[i];
+                flip(i, near(i), new, gains);
+                list[size] = u;
+                size += 1;
+            }
+        }
+        next += 1;
+    }
+    (size, won)
+}
+
 // Two connected sets of changed vertices share no edge, so each can be judged alone. Take
 // back every set whose change made the cut smaller. Both cuts end up equal, and at least as
 // large as either was. The list needs one entry per vertex.
@@ -113,23 +143,7 @@ pub(crate) fn merge<'a>(
         if old[v] == new[v] {
             continue;
         }
-        // Move the set back, one vertex after the other, and add up what that gains.
-        let mut won = gains[v];
-        flip(v, near(v), new, gains);
-        list[0] = v as u32;
-        let (mut next, mut size) = (0, 1);
-        while next < size {
-            for &(u, _) in near(list[next] as usize) {
-                let i = u as usize;
-                if old[i] != new[i] {
-                    won += gains[i];
-                    flip(i, near(i), new, gains);
-                    list[size] = u;
-                    size += 1;
-                }
-            }
-            next += 1;
-        }
+        let (size, won) = retreat(v, &near, old, new, gains, list);
         if won <= 0 {
             for &u in &list[..size] {
                 let u = u as usize;

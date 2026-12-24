@@ -2,11 +2,11 @@
 
 ## Inputs
 
-[The kernel](../../src/faqe/native/kernels/maxcut.rs) has a flip rule, an elimination step and two annealing steps. The flip rule takes a remaining candidate count, three 64-bit masks of unsatisfied edges, and a byte W encoding sufficient edge subsets. The low-degree branch uses at most three incident edges. Missing edges have zero masks. Bit s of W denotes the nonempty three-bit subset s, with bit zero ignored.
+[The kernel](../../src/faqe/native/kernels/maxcut.rs) has a flip rule, an elimination step and annealing steps. The flip rule takes a remaining candidate count, three 64-bit masks of unsatisfied edges, and a byte W encoding sufficient edge subsets. The low-degree branch uses at most three incident edges. Missing edges have zero masks. Bit s of W denotes the nonempty three-bit subset s, with bit zero ignored.
 
 The elimination step takes one vertex v, its gain, the integer weights of its edges to at most 22 remaining neighbors, and the tables that depend on v. The gain counts when v is on side one and is zero for MaxCut. A table holds the largest total of some edges and gains for every choice of sides of the vertices they still touch. All entries are 128-bit integers. The caller guarantees that no sum overflows.
 
-The annealing steps take the neighbors of every vertex with integer weights, a side for every vertex and the gain of every vertex, which is what moving that vertex alone adds to the cut. The first step moves one vertex. The second merges two cuts of the same graph and gets a list with room for every vertex. The caller guarantees that the gains are exact and that no sum overflows.
+The annealing steps take the neighbors of every vertex with integer weights, a side for every vertex and the gain of every vertex, which is what moving that vertex alone adds to the cut. One step moves a vertex. Another merges two cuts of the same graph and gets a list with room for every vertex. The caller guarantees that the gains are exact and that no sum overflows.
 
 ## Guarantees
 
@@ -40,7 +40,7 @@ Without a proof, the [caller](../../rust/optimization/anneal.rs) goes on from th
 
 One unit of work is a vertex looked at or a neighbor updated. A short cooling takes 2²¹ units, or 1,024 for each vertex and edge if that is less. The first cooling takes 16 times as many, so all of them together plan for at most 2²⁷ units and take about twice that at worst. Merging moves every changed vertex back once and forward at most once.
 
-The annealing scales the weights to integers below 2⁴⁴, so no sum over the 100,000 edges allowed reaches 2⁶¹. The temperatures use only operations that round alike on every machine. The same request therefore gives the same answer on all of them.
+The annealing scales the weights to integers below 2⁴⁴, so no sum over the 100,000 edges allowed reaches 2⁶¹. The temperatures use only operations that round alike on every machine. The same request therefore gives the same answer on all of them. Weights more than 2⁴⁴ times smaller than the largest count as zero here, but the final comparison uses the weights as given.
 
 ## Storage
 
@@ -56,7 +56,7 @@ The [harness](../../verification/contracts/maxcut.rs) proves the predicate with 
 
 For the elimination step, Kani covers a vertex with two remaining neighbors and one table that depends on both, either or neither of them, for all 8-bit weights, entries and gains. The executable test compares up to seven neighbors and three tables with the definition.
 
-For the annealing steps, Kani covers a ring of four vertices for all 8-bit weights and all sides. It checks the guarantees above for moving any vertex and merging any two cuts. The executable test compares merging on ten vertices with the best of all choices that change whole sets.
+For the annealing steps, Kani covers a ring of four vertices for all weights from −8 to 7 and all sides. It checks that moving any vertex keeps the guarantees above, and that a set of changed vertices moves back completely, alone and with the right gain. The loop over the sets is outside the proof. The executable test compares merging on ten vertices with the best of all choices that change whole sets.
 
 Run `faqe benchmark maxcut` for the [40 archived graphs](../methods.md). The benchmark scores raw samples. `faqe solve` refines every sample with the flip kernel unless the request sets `refine` to false. It keeps the raw answer unless refinement finds a larger cut. A [Rust test](../../src/faqe/native/baseline.rs) compares packed refinement with a search of one candidate at a time. The [release audit](../standalone.md) compares refined answers with the 0.2.4 engine. These Kani proofs cover the kernel functions. They exclude floating-point rule construction, search convergence, sampling quality and the code that calls the elimination and annealing steps.
 
