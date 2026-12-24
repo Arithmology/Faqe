@@ -4,6 +4,12 @@ What changed, newest first. Dates are those of the merge.
 
 [README](README.md) · [Documentation](docs/README.md) · [Contributing](CONTRIBUTING.md)
 
+## 0.3.8
+
+### 2026-12-24
+
+- `independent_set` finds larger sets on graphs that are out of reach for a proof. On the [published graph](docs/claims.md) R_1000_005_1 it finds 115 vertices where 0.3.7 found 109. Such a graph takes up to a second longer ([#26](https://github.com/Porismo/Faqe/pull/26)).
+
 ## 0.3.7
 
 ### 2026-12-24

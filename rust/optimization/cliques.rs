@@ -123,7 +123,7 @@ impl Search {
 
 // The order of an exact search that finds no set larger than the answer. A larger set replaces
 // the answer first. None if the search takes too long.
-fn prove(near: &[Vec<usize>], answer: &mut [u8]) -> Option<Vec<usize>> {
+pub(super) fn prove(near: &[Vec<usize>], answer: &mut [u8]) -> Option<Vec<usize>> {
     let n = near.len();
     let order = arrange(near);
     let mut turn = vec![0; n];
@@ -150,14 +150,18 @@ fn prove(near: &[Vec<usize>], answer: &mut [u8]) -> Option<Vec<usize>> {
 
 /// The search order that proves the answer is a largest independent set. The local and the
 /// exact search replace the answer by any larger set they find. None if the exact one takes
-/// too long. The answer must be independent, and afterwards no vertex can join it.
-pub(super) fn set(mut near: Vec<Vec<usize>>, answer: &mut [u8]) -> Option<Vec<usize>> {
+/// too long, and then the weighted search tries for a larger set. The answer must be
+/// independent, and afterwards no vertex can join it.
+pub(super) fn set(mut near: Vec<Vec<usize>>, seed: u64, answer: &mut [u8]) -> Option<Vec<usize>> {
     for row in &mut near {
         row.sort_unstable();
         row.dedup();
     }
     improve(&near, answer);
     let order = prove(&near, answer);
+    if order.is_none() {
+        super::conflicts::search(&near, seed, answer);
+    }
     // A search that stops early may leave out a vertex that still fits.
     for (v, row) in near.iter().enumerate() {
         if answer[v] == 0 && row.iter().all(|&u| answer[u] == 0) {

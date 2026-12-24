@@ -55,7 +55,7 @@ QOBLIB collects answers to fixed problems from anyone who submits them. The last
 | keller4 | 171 | 5,100 | 11 | 8 | 11 |
 | mammalia-kangaroo-interactions | 17 | 91 | 4 | 4, 4 | 4 |
 | MANN-a9 | 45 | 918 | 3 | 3, 3 | 3, 3 |
-| R_1000_005_1 | 1,000 | 24,670 | at least 109 | – | 100 |
+| R_1000_005_1 | 1,000 | 24,670 | at least 115 | – | 100 |
 | R_500_005_1 | 500 | 6,256 | at least 90 | – | 82 |
 | sloane_1dc_128 | 128 | 1,471 | 16 | 16, 16, 15, 14 | 16, 12 |
 | sloane_1dc_64 | 64 | 543 | 10 | 10, 10, 10 | 10, 8 |

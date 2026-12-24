@@ -3,7 +3,7 @@
 
 #[path = "../../src/faqe/native/kernels/independent_set.rs"]
 mod kernel;
-use kernel::{clique, repair, Mask};
+use kernel::{clique, repair, Link, Mask, Tally};
 
 // Characterize the result directly. Independence plus an earlier accepted
 // neighbor for every rejection uniquely determines the ordered greedy set.
@@ -191,6 +191,111 @@ fn every_small_clique() {
                     [all as u64, (all >> 64) as u64]
                 };
                 check_clique::<5>(near.map(place), base, place(some));
+            }
+        }
+    }
+}
+
+// The six pairs of four vertices. Bit e of `edges` says whether pair e is an edge.
+const PAIRS: [(u32, u32); 6] = [(0, 1), (0, 2), (0, 3), (1, 2), (1, 3), (2, 3)];
+
+fn links(edges: u8) -> ([[Link; 3]; 4], [usize; 4]) {
+    let mut near = [[(0, 0); 3]; 4];
+    let mut len = [0; 4];
+    for (e, &(a, b)) in PAIRS.iter().enumerate() {
+        if edges >> e & 1 == 1 {
+            near[a as usize][len[a as usize]] = (b, e as u32);
+            len[a as usize] += 1;
+            near[b as usize][len[b as usize]] = (a, e as u32);
+            len[b as usize] += 1;
+        }
+    }
+    (near, len)
+}
+
+// Every score adds up the weights of the vertex's edges into the set, and the list holds each
+// edge with both ends in the set once, at its place.
+fn check_tally(edges: u8, weights: &[u64], tally: &Tally) {
+    let mut expected = [0u64; 4];
+    let mut count = 0;
+    for (e, &(a, b)) in PAIRS.iter().enumerate() {
+        let (a, b) = (a as usize, b as usize);
+        if edges >> e & 1 == 1 {
+            expected[a] += weights[e] * u64::from(tally.inside[b]);
+            expected[b] += weights[e] * u64::from(tally.inside[a]);
+            count += usize::from(tally.inside[a] + tally.inside[b] == 2);
+        }
+    }
+    assert!(tally.score[..] == expected[..]);
+    assert!(tally.count == count);
+    for i in 0..tally.count {
+        let e = tally.list[i] as usize;
+        let (a, b) = PAIRS[e];
+        assert!(edges >> e & 1 == 1);
+        assert!(tally.inside[a as usize] == 1 && tally.inside[b as usize] == 1);
+        assert!(tally.place[e] as usize == i);
+    }
+}
+
+// From the empty set, each move puts a vertex in or out, or makes the edges in the set heavier.
+// A vertex that moves tells of each neighbor once, with its new score and whether it is in the
+// set.
+fn tally_moves(edges: u8, mut weights: [u64; 6], moves: [u8; 4]) {
+    let (near, len) = links(edges);
+    let (mut inside, mut score) = ([0; 4], [0; 4]);
+    let (mut list, mut place) = ([0; 6], [0; 6]);
+    let mut tally = Tally {
+        inside: &mut inside,
+        score: &mut score,
+        list: &mut list,
+        place: &mut place,
+        count: 0,
+    };
+    for &step in &moves {
+        if step < 4 {
+            let v = step as usize;
+            let mut heard = [None; 4];
+            tally.toggle(v, &near[v][..len[v]], &weights, |u, s, joined| {
+                assert!(heard[u].is_none());
+                heard[u] = Some((s, joined));
+            });
+            for u in 0..4 {
+                let neighbor = near[v][..len[v]].iter().any(|l| l.0 as usize == u);
+                let now = Some((tally.score[u], tally.inside[u] == 1));
+                assert!(heard[u] == if neighbor { now } else { None });
+            }
+        } else {
+            let before = weights;
+            tally.heavier(&PAIRS, &mut weights);
+            // Exactly the edges in the set are one heavier.
+            for (e, &(a, b)) in PAIRS.iter().enumerate() {
+                let both = tally.inside[a as usize] + tally.inside[b as usize] == 2;
+                assert!(weights[e] == before[e] + u64::from(edges >> e & 1 == 1 && both));
+            }
+        }
+        check_tally(edges, &weights, &tally);
+    }
+}
+
+// Any graph on four vertices, any weights below four and any four moves.
+#[cfg(kani)]
+#[kani::proof]
+#[kani::unwind(7)]
+fn weighted_tally() {
+    let edges: u8 = kani::any();
+    let weights: [u64; 6] = kani::any();
+    let moves: [u8; 4] = kani::any();
+    kani::assume(edges < 64 && weights.iter().all(|&w| w < 4) && moves.iter().all(|&m| m < 5));
+    tally_moves(edges, weights, moves);
+}
+
+#[test]
+fn every_small_tally() {
+    for edges in 0..64 {
+        for weights in [[1, 1, 1, 1, 1, 1], [3, 0, 2, 1, 3, 2]] {
+            for code in 0..625u32 {
+                let moves = [0, 1, 2, 3].map(|i| (code / 5u32.pow(i) % 5) as u8);
+                tally_moves(edges, weights, moves);
             }
         }
     }
