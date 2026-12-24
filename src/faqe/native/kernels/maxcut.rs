@@ -43,17 +43,19 @@ pub(crate) struct Table<'a> {
 }
 
 // Eliminate one vertex. Bit j of s is the side of its j-th remaining neighbor, which it is
-// joined to by weights[j]. Every table depends on the vertex. best[s] becomes the largest
-// total over its two sides and bit s of sides, which starts at zero, the side that gives it.
+// joined to by weights[j]. On side one it also adds its own gain. Every table depends on the
+// vertex. best[s] becomes the largest total over its two sides and bit s of sides, which
+// starts at zero, the side that gives it.
 // A Gray code visits all 2^weights.len() values of s and moves one neighbor at a time.
 #[allow(dead_code)]
 pub(crate) fn eliminate(
     weights: &[i128],
+    gain: i128,
     tables: &mut [Table],
     best: &mut [i128],
     sides: &mut [u64],
 ) {
-    let all: i128 = weights.iter().sum();
+    let all = gain + weights.iter().sum::<i128>();
     let (mut s, mut cut) = (0, 0);
     for step in 0..best.len() {
         if step > 0 {

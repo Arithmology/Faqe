@@ -1,4 +1,5 @@
-//! Largest cuts by vertex elimination, with the order as proof. See docs/algorithms/maxcut.md.
+//! Largest cuts and independent sets by vertex elimination, with the order as proof. See
+//! docs/algorithms/maxcut.md.
 use super::Edge;
 use crate::lattice::engine::maxcut::{eliminate, Table, NEAR};
 use num::Float;
@@ -96,9 +97,10 @@ fn plan(n: usize, edges: &[Exact]) -> Option<Vec<(usize, Vec<usize>)>> {
     Some(steps)
 }
 
-// The largest cut weight and a cut that reaches it. Vertices are numbered by their turn, and
-// near[i] lists in order the neighbors that vertex i still has at its turn.
-fn maximum(edges: &[Exact], near: &[Vec<usize>]) -> (i128, Vec<u8>) {
+// The largest total and sides that reach it. An edge counts if it crosses the cut and gains[i]
+// if vertex i is on side one. Vertices are numbered by their turn, and near[i] lists in order
+// the neighbors that vertex i still has at its turn.
+fn maximum(edges: &[Exact], gains: &[i128], near: &[Vec<usize>]) -> (i128, Vec<u8>) {
     let place = |i: usize, u: usize| near[i].iter().position(|&x| x == u).unwrap();
     // Every edge and table waits for the first of its vertices to be eliminated.
     let mut weights: Vec<_> = near.iter().map(|s| vec![0; s.len()]).collect();
@@ -122,7 +124,7 @@ fn maximum(edges: &[Exact], near: &[Vec<usize>]) -> (i128, Vec<u8>) {
             .collect();
         let mut best = vec![0; 1 << stay.len()];
         let mut side = vec![0; best.len().div_ceil(64)];
-        eliminate(&weights[i], &mut tables, &mut best, &mut side);
+        eliminate(&weights[i], gains[i], &mut tables, &mut best, &mut side);
         sides.push(side);
         match stay.first() {
             Some(&next) => waiting[next].push((i, best)),
@@ -140,8 +142,28 @@ fn maximum(edges: &[Exact], near: &[Vec<usize>]) -> (i128, Vec<u8>) {
 
 /// The elimination order that proves the answer is a largest cut. An answer that is not one
 /// is replaced first. None if the graph or the range of its weights is out of reach.
-pub(crate) fn prove(n: usize, edges: &[Edge], answer: &mut [u8]) -> Option<Vec<usize>> {
-    let mut edges = integers(edges)?;
+pub(crate) fn cut(n: usize, edges: &[Edge], answer: &mut [u8]) -> Option<Vec<usize>> {
+    prove(integers(edges)?, &vec![0; n], answer)
+}
+
+/// The same for a largest independent set, which is on side one.
+pub(crate) fn set(n: usize, edges: &[(usize, usize)], answer: &mut [u8]) -> Option<Vec<usize>> {
+    // A set of k vertices with e edges inside gets the total k - 2e. Dropping an end of an
+    // inside edge raises it, so the best sets are independent.
+    let mut gains = vec![1; n];
+    for &(u, v) in edges {
+        gains[u] -= 1;
+        gains[v] -= 1;
+    }
+    prove(
+        edges.iter().map(|e| (e.0, e.1, 1)).collect(),
+        &gains,
+        answer,
+    )
+}
+
+fn prove(mut edges: Vec<Exact>, gains: &[i128], answer: &mut [u8]) -> Option<Vec<usize>> {
+    let n = gains.len();
     let steps = plan(n, &edges)?;
     let mut turn = vec![0; n];
     for (i, step) in steps.iter().enumerate() {
@@ -161,14 +183,14 @@ pub(crate) fn prove(n: usize, edges: &[Edge], answer: &mut [u8]) -> Option<Vec<u
     if visits.iter().sum::<usize>() > VISITS {
         return None;
     }
-    let score = |edges: &[Exact], x: &[u8]| -> i128 {
-        edges.iter().filter(|e| x[e.0] != x[e.1]).map(|e| e.2).sum()
-    };
-    let found = score(&edges, answer);
+    let crossing = edges.iter().filter(|e| answer[e.0] != answer[e.1]);
+    let own = (0..n).filter(|&v| answer[v] == 1);
+    let found = crossing.map(|e| e.2).sum::<i128>() + own.map(|v| gains[v]).sum::<i128>();
     for e in &mut edges {
         *e = (turn[e.0], turn[e.1], e.2);
     }
-    let (best, x) = maximum(&edges, &near);
+    let gains: Vec<_> = order.iter().map(|&v| gains[v]).collect();
+    let (best, x) = maximum(&edges, &gains, &near);
     if found < best {
         for (v, &i) in turn.iter().enumerate() {
             answer[v] = x[i];

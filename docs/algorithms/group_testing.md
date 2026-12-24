@@ -23,3 +23,5 @@ At most 4,096 bytes of caller-owned table input. Mask verification borrows slice
 ## Evidence
 
 The [harness](../../verification/contracts/group_testing.rs) proves exact recognition on all eight-byte tables. Its independent sign sums check the inverse CDF at the start of every positive bin for all 64 six-item masks. Python tests check both sides of each boundary. Run `faqe benchmark group_testing` for published special cases and the 3,952 seeded controls.
+
+The [checker](../../verification/proof.py) tests the returned items against the complete table. It rejects an answer that is not complete, because the answer reports only what the queries found.

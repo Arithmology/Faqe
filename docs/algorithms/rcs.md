@@ -35,3 +35,5 @@ The numerical sampler owns one array of B packed u64 entries (8B bytes), output 
 ## Evidence
 
 [Proof and oracle](../../verification/contracts/rcs.rs) compare with a dense shuffle for all choices and prefix lengths on four words in Kani and seven words in executable tests. The proof covers the permutation. Rust tests check entanglement, cache reuse, basis changes and input rejection. The [release comparison](../STANDALONE.md#fresh-h2-contraction) checks each fresh request, all 6,000 ordered draws, and independent published weights. The numerical contractions and the separate custom circuit solver are outside the permutation proof.
+
+The [checker](../../verification/proof.py) does not cover this task. The answer is a random sample, so there is no single right one.

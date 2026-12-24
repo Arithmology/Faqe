@@ -17,11 +17,11 @@ $ echo '{"task":"maxcut","n":3,"edges":[[0,1,1],[1,2,2]],"seed":7}' | faqe solve
 {"answer":[1,0,1],"best":3.0,"mode":"solve","proof":{"elimination_order":[0,1,2]},"task":"maxcut"}
 ```
 
-The middle vertex is on one side and both endpoints are on the other. Both edges cross the cut, so their weights add up to 3. The proof shows that no cut weighs more, and [anyone can check it](#check-a-maxcut-proof) without FAQE.
+The middle vertex is on one side and both endpoints are on the other. Both edges cross the cut, so their weights add up to 3. The proof shows that no cut weighs more, and [anyone can check it](#check-an-answer) without FAQE.
 
 ## Status
 
-FAQE **0.3.4** is pre-1.0 and actively maintained by [Mikko Kotila](https://github.com/mikkokotila) at [Arithmology](https://github.com/Arithmology). [Continuous integration](https://github.com/Arithmology/Faqe/actions/workflows/test.yml) tests macOS 15 on Apple Silicon and Ubuntu Linux on x86-64. See the [changelog by commit](https://github.com/Arithmology/Faqe/commits/main/) and [release verification procedure](docs/STANDALONE.md).
+FAQE **0.3.5** is pre-1.0 and actively maintained by [Mikko Kotila](https://github.com/mikkokotila) at [Arithmology](https://github.com/Arithmology). [Continuous integration](https://github.com/Arithmology/Faqe/actions/workflows/test.yml) tests macOS 15 on Apple Silicon and Ubuntu Linux on x86-64. See the [changelog by commit](https://github.com/Arithmology/Faqe/commits/main/) and [release verification procedure](docs/STANDALONE.md).
 
 ## Install
 
@@ -29,7 +29,7 @@ Both options require access to this private repository.
 
 ### Prebuilt binaries
 
-Open a successful `main` run of [Verify FAQE](https://github.com/Arithmology/Faqe/actions/workflows/test.yml). Download `faqe-0.3.4-macos-15` for Apple Silicon or `faqe-0.3.4-ubuntu-latest` for Linux x86-64. Extract the ZIP and run these commands from the extracted directory.
+Open a successful `main` run of [Verify FAQE](https://github.com/Arithmology/Faqe/actions/workflows/test.yml). Download `faqe-0.3.5-macos-15` for Apple Silicon or `faqe-0.3.5-ubuntu-latest` for Linux x86-64. Extract the ZIP and run these commands from the extracted directory.
 
 ```sh
 mkdir -p "$HOME/.local/bin"
@@ -61,21 +61,20 @@ This runs a built-in four-vertex problem offline. Look for `"best":6.0` in the J
 
 | Task names | Result |
 | --- | --- |
-| `maxcut` | A cut and its weight, with a proof that no cut weighs more when the graph is within reach. |
-| `independent_set`, `knapsack` | A heuristic solution and its score. Optimality is not guaranteed. |
-| `spin` | Magnetization over time after an Ising quench. |
+| `maxcut`, `independent_set`, `knapsack` | A solution and its score, with a proof that none is better when the problem is within reach. |
+| `spin` | Magnetization over time after an Ising quench, with an error bound. |
 | `nitrogen` | Selected configuration interaction energy of N₂ in hartree. |
 | `rcs` | Counts from a clipped random-circuit distribution, with bit zero on the right. |
-| `backtracking`, `polynomial_learning`, `simon` | A witness or unknown status, Boolean polynomial terms, or a period estimate. |
-| `amplitude_estimation`, `group_testing` | An estimate with its probability distribution, or detected items with a completion flag. |
+| `backtracking`, `polynomial_learning`, `simon` | An assignment that satisfies every clause or the status `none`, Boolean polynomial terms, or a period estimate. |
+| `amplitude_estimation`, `group_testing` | An estimate with its probability distribution and an error bound, or detected items with a completion flag. |
 
 Run `faqe catalog` for the JSON schema and a request for each task. Save one request as `request.json` and pass it to `faqe solve < request.json`. See the [request schema](rust/catalog.json) for field names and defaults and the [algorithm documentation](docs/algorithms) for guarantees and verification.
 
 MaxCut improves every sampled cut by flipping single vertices, then searches for the largest cut exactly. Set `"refine": false` in the request to get raw samples, which is what the hardware benchmark compares.
 
-### Check a MaxCut proof
+### Check an answer
 
-The proof is an order for removing the vertices one at a time. Repeating the removal in that order gives the exact weight of the largest cut, so nobody has to trust the search that found the answer. The [checker](verification/proof.py) needs only Python and runs no FAQE code.
+For nine of the eleven tasks nobody has to trust FAQE. The [checker](verification/proof.py) confirms an answer from the request alone. It needs only Python and runs no FAQE code.
 
 ```sh
 faqe solve < request.json > answer.json
@@ -84,7 +83,23 @@ python verification/proof.py request.json answer.json
 
 It prints `Proven. No cut weighs more than 3.0.` for the example above. If anything is wrong, it says what and exits with an error.
 
-`proof` is null when the exact search would take too much time or memory, and with `"refine": false`. A larger cut may then exist. In our tests every random graph with three edges per vertex got a proof up to 100 vertices, as did every one with about nine edges per vertex up to 40. Larger graphs get one if they are sparse enough, such as a path or a narrow grid.
+| Task | What the checker confirms |
+| --- | --- |
+| `maxcut` | No cut weighs more. |
+| `independent_set` | No independent set is larger. |
+| `knapsack` | No packing is worth more. |
+| `backtracking` | The assignment satisfies every clause, or no assignment does. |
+| `polynomial_learning` | The polynomial gives the whole table. |
+| `simon` | The table has this period and no other. |
+| `group_testing` | These items are positive and no others. |
+| `spin` | No value is off by more than `error_bound`. |
+| `amplitude_estimation` | The estimate is within `error_bound` of the exact probability. |
+
+It cannot check `nitrogen`, which would take the whole wavefunction, or `rcs`, whose answer is a random sample.
+
+The first three tasks return a `proof`: an order for removing the vertices one at a time, or a price for each resource. It lets the checker repeat the exact search quickly. A wrong proof cannot make a wrong answer pass.
+
+`proof` is null when the exact search would take too much time or memory, and for MaxCut with `"refine": false`. A better answer may then exist. In our tests every random graph with three edges per vertex got a proof up to 100 vertices, as did every one with about nine edges per vertex up to 40. Larger graphs get one if they are sparse enough, such as a path or a narrow grid. Every random knapsack got one up to 150 items with one or two resources, and up to 40 items with five.
 
 ### Benchmarks
 
@@ -95,7 +110,7 @@ faqe benchmark rcs --width 12
 faqe benchmark all
 ```
 
-`discovery` runs the five tasks in the last two rows. Compare `local` with `hardware` using the reported `metric`. For MaxCut, higher is better. For energy error, lower is better. A null hardware value means there is no matching observation.
+`discovery` runs `backtracking`, `polynomial_learning`, `simon`, `amplitude_estimation` and `group_testing`. Compare `local` with `hardware` using the reported `metric`. For MaxCut, higher is better. For energy error, lower is better. A null hardware value means there is no matching observation.
 
 MaxCut, knapsack and discovery ship with the executable. Spin, nitrogen, random circuit sampling (RCS) and independent set download checksum-verified inputs on first use. Set `FAQE_CACHE` to override `~/.cache/faqe`. The full KAIST download for independent set is about 704 MB.
 

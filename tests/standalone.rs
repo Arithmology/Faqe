@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 use faqe::{catalog, example, solve, TASKS};
-use serde_json::json;
+use serde_json::{json, Value};
 
 #[test]
 fn inventory() {
@@ -133,13 +133,22 @@ fn slow_cascade() {
     assert!(out["proof"].is_object());
 }
 
-#[test]
-fn proven_cuts() {
-    let mut state = 8227u64;
-    let mut draw = move |k: usize| {
+fn numbers(mut state: u64) -> impl FnMut(usize) -> usize {
+    move |k| {
         state = state.wrapping_mul(6364136223846793005).wrapping_add(1);
         (state >> 33) as usize % k
-    };
+    }
+}
+fn checked_order(out: &Value, n: usize) {
+    let order = out["proof"]["elimination_order"].clone();
+    let mut order: Vec<usize> = serde_json::from_value(order).unwrap();
+    order.sort();
+    assert!(order.into_iter().eq(0..n));
+}
+
+#[test]
+fn proven_cuts() {
+    let mut draw = numbers(8227);
     for case in 0..240 {
         // Small integers times a power of two, with zeros and parallel edges.
         let n = 2 + case % 11;
@@ -160,10 +169,7 @@ fn proven_cuts() {
             .fold(f64::NEG_INFINITY, f64::max);
         assert_eq!(value(&edges, &x), largest);
         assert_eq!(out["best"], largest);
-        let mut order: Vec<usize> =
-            serde_json::from_value(out["proof"]["elimination_order"].clone()).unwrap();
-        order.sort();
-        assert!(order.into_iter().eq(0..n));
+        checked_order(&out, n);
         req["refine"] = json!(false);
         assert!(solve(req).unwrap()["proof"].is_null());
     }
@@ -198,4 +204,201 @@ fn out_of_reach() {
     for n in [1, 4096] {
         assert!(proof(n, &[]).is_object());
     }
+}
+
+#[test]
+fn proven_sets() {
+    let mut draw = numbers(117);
+    for case in 0..300 {
+        // Up to 12 vertices, from no edges to nearly all of them, with parallel edges.
+        let n = 1 + case % 12;
+        let edges: Vec<(usize, usize)> = (0..draw(4 * n) * usize::from(n > 1))
+            .map(|_| {
+                let u = draw(n);
+                (u, (u + 1 + draw(n - 1)) % n)
+            })
+            .collect();
+        let out = solve(json!({"task":"independent_set","n":n,"edges":edges,"seed":case})).unwrap();
+        let independent = |s: usize| edges.iter().all(|&(u, v)| s >> u & s >> v & 1 == 0);
+        let largest = (0..1usize << n)
+            .filter(|&s| independent(s))
+            .map(usize::count_ones)
+            .max();
+        let answer: Vec<usize> = serde_json::from_value(out["answer"].clone()).unwrap();
+        assert!(answer.windows(2).all(|w| w[0] < w[1]));
+        assert!(independent(answer.iter().map(|v| 1 << v).sum()));
+        assert_eq!(Some(answer.len() as u32), largest);
+        assert_eq!(out["best"], answer.len());
+        checked_order(&out, n);
+    }
+    // A set of every third vertex of a long path is maximal, but every second one is best.
+    let path: Vec<_> = (1..4096).map(|v| (v - 1, v)).collect();
+    let out = solve(json!({"task":"independent_set","n":4096,"edges":path})).unwrap();
+    assert_eq!(out["best"], 2048);
+    // A dense graph is out of reach. Its answer is still independent.
+    let edges: Vec<_> = (0..60usize)
+        .flat_map(|u| (0..u).map(move |v| (u, v)))
+        .filter(|_| draw(2) == 0)
+        .collect();
+    let out = solve(json!({"task":"independent_set","n":60,"edges":edges})).unwrap();
+    assert!(out["proof"].is_null());
+    let answer: Vec<usize> = serde_json::from_value(out["answer"].clone()).unwrap();
+    assert!(!edges
+        .iter()
+        .any(|(u, v)| answer.contains(u) && answer.contains(v)));
+}
+
+#[test]
+fn proven_packings() {
+    let mut draw = numbers(95123);
+    let mut improved = 0;
+    for case in 0..400 {
+        // Up to ten items, some free, some worthless and some too large to fit at all.
+        let (n, m) = (1 + case % 10, 1 + draw(4));
+        let unit = [1, 1, 97, 1_000_000_000][case % 4];
+        let mut amounts = |k: usize, low| -> Vec<u64> {
+            (0..k).map(|_| (low + draw(12)) as u64 * unit).collect()
+        };
+        let values = amounts(n, 0);
+        let weights: Vec<_> = (0..m).map(|_| amounts(n, 0)).collect();
+        let capacity: Vec<_> = amounts(m, 1)
+            .iter()
+            .map(|c| c * (1 + n as u64 / 3))
+            .collect();
+        let mut req = json!({"task":"knapsack","values":values,"weights":weights,"capacity":capacity,"shots":1,"seed":case});
+        let out = solve(req.clone()).unwrap();
+        let sum = |s: usize, a: &[u64]| -> u64 {
+            a.iter()
+                .enumerate()
+                .map(|(j, x)| x * (s >> j & 1) as u64)
+                .sum()
+        };
+        let fits = |s: usize| weights.iter().zip(&capacity).all(|(w, &c)| sum(s, w) <= c);
+        let most = (0..1usize << n)
+            .filter(|&s| fits(s))
+            .map(|s| sum(s, &values))
+            .max()
+            .unwrap();
+        let answer: Vec<usize> = serde_json::from_value(out["answer"].clone()).unwrap();
+        assert!(answer.len() == n && answer.iter().all(|&x| x <= 1));
+        let chosen = answer.iter().enumerate().map(|(j, x)| x << j).sum();
+        assert!(fits(chosen));
+        assert_eq!(sum(chosen, &values), most);
+        assert_eq!(out["best"], most);
+        let prices: Vec<f64> = serde_json::from_value(out["proof"]["prices"].clone()).unwrap();
+        assert!(prices.len() == m && prices.iter().all(|&p| p >= 0. && p.is_finite()));
+        // One sample is often not a best packing.
+        improved += usize::from(out["mean"].as_f64().unwrap() < most as f64);
+        req["values"] = json!(vec![0; n]);
+        assert_eq!(solve(req).unwrap()["best"], 0);
+    }
+    assert!(improved > 40);
+    // Either item is a best packing, so the sample decides which one is returned.
+    let answers: Vec<_> = (0..20)
+        .map(|seed| {
+            let req = json!({"task":"knapsack","values":[3,3],"weights":[[2,2]],"capacity":[3],"shots":1,"seed":seed});
+            solve(req).unwrap()["answer"].clone()
+        })
+        .collect();
+    for best in [json!([1, 0]), json!([0, 1])] {
+        assert!(answers.contains(&best));
+    }
+}
+
+#[test]
+fn hard_packing() {
+    // Value nearly follows cost in ten resources, so prices rule out very little.
+    let mut draw = numbers(3);
+    let weights: Vec<Vec<usize>> = (0..10)
+        .map(|_| (0..80).map(|_| 1 + draw(1000)).collect())
+        .collect();
+    let values: Vec<usize> = (0..80)
+        .map(|j| weights.iter().map(|w| w[j]).sum())
+        .collect();
+    let capacity: Vec<usize> = weights
+        .iter()
+        .map(|w| w.iter().sum::<usize>() / 2)
+        .collect();
+    let req = json!({"task":"knapsack","values":values,"weights":weights,"capacity":capacity});
+    let out = solve(req).unwrap();
+    assert!(out["proof"].is_null());
+    // The answer is still a packing, and at least as good as the best sample.
+    let answer: Vec<usize> = serde_json::from_value(out["answer"].clone()).unwrap();
+    let sum = |a: &[usize]| a.iter().zip(&answer).map(|(a, x)| a * x).sum::<usize>();
+    assert!(weights.iter().zip(&capacity).all(|(w, &c)| sum(w) <= c));
+    assert_eq!(out["best"], sum(&values));
+    assert!(out["best"].as_f64() >= out["mean"].as_f64());
+}
+
+#[test]
+fn settled_formulas() {
+    let mut draw = numbers(741);
+    let mut count = [0; 2];
+    for case in 0..400 {
+        // The walk alone misses many solutions at such a low precision.
+        let n = 1 + case % 12;
+        let clauses: Vec<Vec<i64>> = (0..draw(5 * n + 1))
+            .map(|_| {
+                (0..1 + draw(3))
+                    .map(|_| (1 + draw(n)) as i64 * [1, -1][draw(2)])
+                    .collect()
+            })
+            .collect();
+        let works = |x: u64| {
+            clauses.iter().all(|clause| {
+                clause
+                    .iter()
+                    .any(|&v| (x >> (v.abs() - 1) & 1 == 1) == (v > 0))
+            })
+        };
+        let req = json!({"task":"backtracking","n":n,"clauses":clauses,"bits":1 + case % 2});
+        let out = solve(req).unwrap();
+        let solvable = (0..1 << n).any(works);
+        count[usize::from(solvable)] += 1;
+        assert_eq!(out["status"], if solvable { "found" } else { "none" });
+        match out["assignment"].as_u64() {
+            Some(x) => assert!(x < 1 << n && works(x)),
+            None => assert!(!solvable),
+        }
+    }
+    assert!(count.iter().all(|&c| c > 50), "{count:?}");
+    let out = solve(json!({"task":"backtracking","n":3,"clauses":[[]]})).unwrap();
+    assert_eq!(out["status"], "none");
+    // Only all false works here, and the walk alone misses it.
+    let clauses = json!([[-5], [-3], [-4], [-1, 5], [-2, 1]]);
+    let out = solve(json!({"task":"backtracking","n":5,"clauses":clauses,"bits":2})).unwrap();
+    assert_eq!(out["assignment"], 0);
+}
+
+#[test]
+fn estimate_error() {
+    // The estimate is furthest off where it changes from one value to the next. Halve the
+    // range between two neighbors until it closes on that point.
+    let mut draw = numbers(411);
+    let mut closest = 0f64;
+    for bits in 1..=12 {
+        let last = (1 << (bits - 1)) - 1;
+        // The two end values behave differently from the rest.
+        let mut pairs = vec![0, last];
+        pairs.extend((0..60).map(|_| draw(last + 1)));
+        for k in pairs {
+            let (mut low, mut high) = (k as f64, (k + 1) as f64);
+            for _ in 0..50 {
+                let t = (low + high) / 2.;
+                let (sin, cos) = (t * std::f64::consts::PI / f64::from(1 << bits)).sin_cos();
+                let out = solve(json!({"task":"amplitude_estimation","amplitudes":[cos, sin],"good":[1],"bits":bits})).unwrap();
+                let estimate = out["estimate"].as_f64().unwrap();
+                let bound = out["error_bound"].as_f64().unwrap();
+                let error = (estimate - sin * sin).abs();
+                assert!(error <= bound, "{error} exceeds {bound}");
+                closest = closest.max(error / bound);
+                *(if estimate < sin * sin {
+                    &mut low
+                } else {
+                    &mut high
+                }) = t;
+            }
+        }
+    }
+    assert!(closest > 0.9999);
 }

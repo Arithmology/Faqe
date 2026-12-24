@@ -23,3 +23,5 @@ One caller-owned byte per row, at most 4,096 bytes. The kernel transforms it in 
 ## Evidence
 
 The [harness](../../verification/contracts/polynomial_learning.rs) proves the subset identity for every eight-byte input. The oracle enumerates all 256 three-variable functions and checks the maximum table size. Run `faqe benchmark polynomial_learning` for the 1,024 linear tables and 96 nonlinear controls. Published hardware evidence covers a special case.
+
+The [checker](../../verification/proof.py) evaluates the returned polynomial at every input and compares it with the table. Every table has exactly one polynomial, so a match settles the answer.
