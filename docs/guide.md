@@ -19,7 +19,7 @@ Install a binary, solve your own input, check an answer, judge a claim, read a b
 
 ## Install a prebuilt binary
 
-Open a successful `main` run of [Verify FAQE](https://github.com/Porismo/Faqe/actions/workflows/test.yml), which needs a GitHub sign-in to download from. Take `faqe-0.3.6-macos-15` for Apple silicon or `faqe-0.3.6-ubuntu-latest` for Linux on x86-64. Extract the ZIP and run these commands from the extracted directory.
+Open a successful `main` run of [Verify FAQE](https://github.com/Porismo/Faqe/actions/workflows/test.yml), which needs a GitHub sign-in to download from. Take `faqe-0.3.7-macos-15` for Apple silicon or `faqe-0.3.7-ubuntu-latest` for Linux on x86-64. Extract the ZIP and run these commands from the extracted directory.
 
 ```sh
 mkdir -p "$HOME/.local/bin"
@@ -56,7 +56,7 @@ The middle vertex is on one side and both ends are on the other. Both edges cros
 | `amplitude_estimation` | An estimate with its probability distribution and an error bound |
 | `group_testing` | The detected items and whether the search was complete |
 
-MaxCut improves every sampled cut by flipping single vertices, then searches for the largest cut exactly. Set `"refine": false` in the request to get raw samples, which is what the hardware benchmark compares.
+MaxCut improves every sampled cut by flipping single vertices, then searches for the largest cut exactly. If that is out of reach, it looks for a larger cut by simulated annealing, which takes up to half a second. Set `"refine": false` in the request to get raw samples, which is what the hardware benchmark compares.
 
 The [algorithm pages](algorithms/) state the guarantee of each solver and the evidence for it.
 

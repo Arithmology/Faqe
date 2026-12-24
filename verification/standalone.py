@@ -371,9 +371,9 @@ def audit():
                 verdicts[verdict] += 1
 
         def refined(req, out):
-            """Without a proof the refined samples decide. A proof may only improve them."""
+            """Annealing and elimination may only improve on the refined samples."""
             old = search(req)
-            if out["proof"] is None or old["best"] >= out["best"] - 1e-9:
+            if old["best"] >= out["best"] - 1e-9:
                 check(old, out)
             return old
 

@@ -30,7 +30,7 @@ Forty-two edges cross. The seven dotted ones do not. The `proof` shows that no o
 
 ## Status
 
-- **Version.** 0.3.6, pre-1.0.
+- **Version.** 0.3.7, pre-1.0.
 - **Maturity.** Actively maintained. Requests and results can still change between minor versions.
 - **Platforms.** macOS 15 on Apple silicon and Linux on x86-64, both tested by [CI](https://github.com/Porismo/Faqe/actions/workflows/test.yml).
 - **Maintainer.** [Mikko Kotila](https://github.com/mikkokotila), as part of [Porismo](https://github.com/Porismo).
