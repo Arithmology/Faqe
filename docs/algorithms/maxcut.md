@@ -24,4 +24,4 @@ The kernel holds a fixed three-word edge array (24 bytes), one byte of sufficien
 
 The [harness](../../verification/contracts/maxcut.rs) proves the predicate with Kani for every remaining count, edge mask, W and lane on the verification target. The unwind limit is nine including the scalar oracle. The executable test covers all 256 bytes, counts 0 through 65 and all eight edge patterns across the batch.
 
-Run `faqe benchmark maxcut` for the [40 archived graphs](../METHODS.md). The benchmark scores raw samples. The native refinement option also uses the flip kernel. The proof starts at the supplied W. It excludes floating-point rule construction, search convergence, sampling quality and global optimality.
+Run `faqe benchmark maxcut` for the [40 archived graphs](../methods.md). The benchmark scores raw samples. The native refinement option also uses the flip kernel. The proof starts at the supplied W. It excludes floating-point rule construction, search convergence, sampling quality and global optimality.
