@@ -21,7 +21,7 @@ The middle vertex is on one side and both endpoints are on the other. Both edges
 
 ## Status
 
-FAQE **0.3.2** is pre-1.0 and actively maintained by [Mikko Kotila](https://github.com/mikkokotila) at [Arithmology](https://github.com/Arithmology). [Continuous integration](https://github.com/Arithmology/Faqe/actions/workflows/test.yml) tests macOS 15 on Apple Silicon and Ubuntu Linux on x86-64. See the [changelog by commit](https://github.com/Arithmology/Faqe/commits/main/) and [release verification procedure](docs/STANDALONE.md).
+FAQE **0.3.3** is pre-1.0 and actively maintained by [Mikko Kotila](https://github.com/mikkokotila) at [Arithmology](https://github.com/Arithmology). [Continuous integration](https://github.com/Arithmology/Faqe/actions/workflows/test.yml) tests macOS 15 on Apple Silicon and Ubuntu Linux on x86-64. See the [changelog by commit](https://github.com/Arithmology/Faqe/commits/main/) and [release verification procedure](docs/STANDALONE.md).
 
 ## Install
 
@@ -29,7 +29,7 @@ Both options require access to this private repository.
 
 ### Prebuilt binaries
 
-Open a successful `main` run of [Verify FAQE](https://github.com/Arithmology/Faqe/actions/workflows/test.yml). Download `faqe-0.3.2-macos-15` for Apple Silicon or `faqe-0.3.2-ubuntu-latest` for Linux x86-64. Extract the ZIP and run these commands from the extracted directory.
+Open a successful `main` run of [Verify FAQE](https://github.com/Arithmology/Faqe/actions/workflows/test.yml). Download `faqe-0.3.3-macos-15` for Apple Silicon or `faqe-0.3.3-ubuntu-latest` for Linux x86-64. Extract the ZIP and run these commands from the extracted directory.
 
 ```sh
 mkdir -p "$HOME/.local/bin"
@@ -69,6 +69,8 @@ This runs a built-in four-vertex problem offline. Look for `"best":6.0` in the J
 | `amplitude_estimation`, `group_testing` | An estimate with its probability distribution, or detected items with a completion flag. |
 
 Run `faqe catalog` for the JSON schema and a request for each task. Save one request as `request.json` and pass it to `faqe solve < request.json`. See the [request schema](rust/catalog.json) for field names and defaults and the [algorithm documentation](docs/algorithms) for guarantees and verification.
+
+MaxCut improves every sampled cut by flipping single vertices. Set `"refine": false` in the request to get raw samples, which is what the hardware benchmark compares.
 
 ### Benchmarks
 

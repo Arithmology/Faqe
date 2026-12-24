@@ -10,6 +10,15 @@ from faqe import discovery_benchmarks as db
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def schema():
+    """The 0.2.4 catalog with every request field added since."""
+    data = catalog()
+    data["schema"]["$defs"]["Cut"]["properties"]["refine"] = dict(
+        default=True, title="Refine", type="boolean"
+    )
+    return data
+
+
 def export():
     aria = db._simon()
     forte = db._amplitude()
@@ -40,4 +49,4 @@ def export():
 if __name__ == "__main__":
     data = json.dumps(export(), allow_nan=False, separators=(",", ":")).encode()
     (ROOT / "rust/discovery.json.gz").write_bytes(gzip.compress(data, mtime=0))
-    (ROOT / "rust/catalog.json").write_text(json.dumps(catalog(), indent=2) + "\n")
+    (ROOT / "rust/catalog.json").write_text(json.dumps(schema(), indent=2) + "\n")

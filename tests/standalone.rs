@@ -22,6 +22,7 @@ fn invalid_inputs() {
     for req in [
         json!({"task":"maxcut","n":true,"edges":[]}),
         json!({"task":"maxcut","n":4,"edges":[[0,4,0]]}),
+        json!({"task":"maxcut","n":2,"edges":[[0,1,1]],"refine":1}),
         json!({"task":"independent_set","n":4,"edges":[[1,1]]}),
         json!({"task":"knapsack","values":[5],"weights":[[2]],"capacity":[0]}),
         json!({"task":"knapsack","values":[5],"weights":[[2,3]],"capacity":[1]}),
@@ -52,4 +53,78 @@ fn deterministic_support() {
     }
     let y = solve(json!({"task":"rcs","family":"pairs","n":4,"cells":0})).unwrap();
     assert_eq!(y["stats"]["cells"], 0);
+}
+
+type Edge = (usize, usize, f64);
+fn value(edges: &[Edge], x: &[u64]) -> f64 {
+    edges.iter().filter(|e| x[e.0] != x[e.1]).map(|e| e.2).sum()
+}
+// Solve with and without refinement and check each answer against its own score.
+fn cuts(n: usize, edges: &[Edge], shots: usize) -> [(f64, Vec<u64>); 2] {
+    [false, true].map(|refine| {
+        let req =
+            json!({"task":"maxcut","n":n,"edges":edges,"shots":shots,"seed":n,"refine":refine});
+        let out = solve(req).unwrap();
+        let x: Vec<u64> = serde_json::from_value(out["answer"].clone()).unwrap();
+        let best = out["best"].as_f64().unwrap();
+        assert_eq!(best, value(edges, &x));
+        (best, x)
+    })
+}
+
+#[test]
+fn refined_cuts() {
+    let mut state = 741u64;
+    let mut draw = move |k: u64| {
+        state = state.wrapping_mul(6364136223846793005).wrapping_add(1);
+        (state >> 33) % k
+    };
+    // Dense and sparse, signed and unsigned, on both sides of the three-edge limit.
+    for (n, gap, signed) in [
+        (70, 2, true),
+        (70, 2, false),
+        (300, 150, true),
+        (9, 2, true),
+    ] {
+        let mut edges = vec![];
+        for i in 0..n {
+            for j in 0..i {
+                if draw(gap) == 0 {
+                    let w = 1. + draw(3) as f64;
+                    edges.push((i, j, if signed && draw(2) == 0 { -w } else { w }));
+                }
+            }
+        }
+        let [raw, refined] = cuts(n, &edges, 300);
+        assert!(refined.0 >= raw.0);
+        if refined.0 == raw.0 {
+            assert_eq!(refined.1, raw.1, "a tie must keep the raw answer");
+        }
+        for i in 0..n {
+            let mut x = refined.1.clone();
+            x[i] ^= 1;
+            assert!(value(&edges, &x) <= refined.0, "flipping {i} still helps");
+        }
+        if n == 70 {
+            assert!(refined.0 > raw.0);
+            // Refinement is the default, and the unit of the weights does not matter.
+            for scale in [1., 2f64.powi(-200), 2f64.powi(200)] {
+                let edges: Vec<Edge> = edges.iter().map(|&(i, j, w)| (i, j, w * scale)).collect();
+                let out = solve(json!({"task":"maxcut","n":n,"edges":edges,"shots":300,"seed":n}))
+                    .unwrap();
+                assert_eq!(out["answer"], json!(refined.1));
+            }
+        }
+    }
+}
+
+#[test]
+fn slow_cascade() {
+    // Defects on this ladder move one vertex per pass and need over 1,000 passes.
+    let mut edges = vec![];
+    for step in [1, 2] {
+        edges.extend((0..4096 - step).map(|i| (i + step, i, 1. + i as f64 * 1e-4)));
+    }
+    let [raw, refined] = cuts(4096, &edges, 64);
+    assert!(refined.0 > raw.0);
 }

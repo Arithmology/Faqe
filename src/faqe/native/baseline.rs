@@ -167,16 +167,18 @@ fn sample(gates: &[Gate], x: &mut [u64], rng: &mut Rng) {
     }
 }
 // Compile strict single-vertex improvements into Boolean functions for degree <= 3.
-// High degree uses the identical ordered floating-point sum one candidate at a time.
+// High degree uses the identical ordered floating-point sum in every lane.
 struct Rule {
     near: Vec<(usize, f64)>,
     winners: u8,
+    slack: f64,
 }
 fn rules(n: usize, edges: &[Edge]) -> Vec<Rule> {
     let mut rows: Vec<Rule> = (0..n)
         .map(|_| Rule {
             near: vec![],
             winners: 0,
+            slack: 0.,
         })
         .collect();
     for &Edge { u, v, w } in edges {
@@ -184,6 +186,9 @@ fn rules(n: usize, edges: &[Edge]) -> Vec<Rule> {
         rows[v].near.push((u, w));
     }
     for r in &mut rows {
+        // A sum of d terms rounds by less than d * 2^-53 of their total size. Gains above
+        // this slack are therefore real up to degree 9000, and each flip raises the cut.
+        r.slack = 1e-12 * r.near.iter().map(|(_, w)| w.abs()).sum::<f64>();
         if r.near.len() > 3 {
             continue;
         }
@@ -194,43 +199,68 @@ fn rules(n: usize, edges: &[Edge]) -> Vec<Rule> {
                 .enumerate()
                 .map(|(i, (_, w))| if (s >> i) & 1 == 1 { w.abs() } else { -w.abs() })
                 .sum();
-            if g > 1e-12 && !(1..s).any(|a| a & s == a && r.winners & (1 << a) != 0) {
+            if g > r.slack && !(1..s).any(|a| a & s == a && r.winners & (1 << a) != 0) {
                 r.winners |= 1 << s;
             }
         }
     }
     rows
 }
+// Decide eight lanes of a high-degree vertex together.
+fn wins(x: &[u64], u: usize, r: &Rule, lane: usize) -> u64 {
+    let mut gain = [0.; 8];
+    for &(v, w) in &r.near {
+        let cut = (x[u] ^ x[v]) >> lane;
+        for (k, g) in gain.iter_mut().enumerate() {
+            *g += if (cut >> k) & 1 == 0 { w } else { -w };
+        }
+    }
+    let mut flip = 0;
+    for (k, &g) in gain.iter().enumerate() {
+        flip |= ((g > r.slack) as u64) << (lane + k);
+    }
+    flip
+}
+// Random graphs settle within a few dozen passes. A defect that moves one vertex per
+// pass can need thousands. Stopping early still leaves a valid cut in every lane.
+const PASSES: usize = 100;
 fn improve(x: &mut [u64], rows: &[Rule], active: u64) {
-    for _ in 0..1000 {
+    // A vertex that stayed put or has just flipped gains nothing until a neighbor flips.
+    // Look at it again only in the lanes where that has happened.
+    let mut stale = vec![active; rows.len()];
+    for _ in 0..PASSES {
         let mut changed = 0;
         for (u, r) in rows.iter().enumerate() {
+            let look = std::mem::take(&mut stale[u]);
+            if look == 0 {
+                continue;
+            }
             let mut flip = 0;
             if r.near.len() <= 3 {
                 let mut bad = [0; 3];
                 for (j, &(v, w)) in r.near.iter().enumerate() {
                     bad[j] = x[u] ^ x[v] ^ mask(w);
                 }
-                flip = maxcut::winning_lanes(bad, r.winners, active);
+                flip = maxcut::winning_lanes(bad, r.winners, look);
             } else {
-                for k in 0..active.count_ones() {
-                    let mut gain = 0.;
-                    for &(v, w) in &r.near {
-                        gain += if ((x[u] ^ x[v]) >> k) & 1 == 0 { w } else { -w };
-                    }
-                    if gain > 1e-12 {
-                        flip |= 1 << k;
+                for lane in (0..64).step_by(8) {
+                    if (look >> lane) & 255 != 0 {
+                        flip |= wins(x, u, r, lane) & look;
                     }
                 }
             }
-            x[u] ^= flip;
-            changed |= flip;
+            if flip != 0 {
+                x[u] ^= flip;
+                for &(v, _) in &r.near {
+                    stale[v] |= flip;
+                }
+                changed |= flip;
+            }
         }
         if changed == 0 {
             return;
         }
     }
-    panic!("search did not converge")
 }
 struct ResultSet {
     bits: Vec<u64>,
@@ -395,6 +425,15 @@ fn solve(
     });
     (raw, t, post)
 }
+// Improve every sampled candidate until no single flip helps or the passes run out.
+#[allow(dead_code)]
+pub(crate) fn refine(n: usize, edges: &[(usize, usize, f64)], shots: usize, bits: &mut [u64]) {
+    let graph: Vec<_> = edges.iter().map(|&(u, v, w)| Edge { u, v, w }).collect();
+    let rows = rules(n, &graph);
+    for (b, x) in bits.chunks_exact_mut(n).enumerate() {
+        improve(x, &rows, maxcut::active(shots - 64 * b));
+    }
+}
 // The lattice archive uses one raw candidate from the same sampler.
 #[allow(dead_code)]
 pub(crate) fn draw(n: usize, edges: &[(usize, usize)], seed: u64) -> Vec<bool> {
@@ -441,6 +480,55 @@ fn main() {
         emit(raw, t);
         if let Some((y, ns)) = post {
             emit(y, ns);
+        }
+    }
+}
+#[test]
+fn compare_scalar_search() {
+    // One candidate at a time, every vertex in every pass, straight from the definition.
+    fn settle(n: usize, edges: &[Edge], x: &mut [bool]) {
+        let mut moved = true;
+        while moved {
+            moved = false;
+            for u in 0..n {
+                let (mut gain, mut size) = (0., 0.);
+                for e in edges.iter().filter(|e| e.u == u || e.v == u) {
+                    gain += if x[e.u] == x[e.v] { e.w } else { -e.w };
+                    size += e.w.abs();
+                }
+                if gain > 1e-12 * size {
+                    x[u] = !x[u];
+                    moved = true;
+                }
+            }
+        }
+    }
+    let mut rng = Rng(8227);
+    for case in 0..120 {
+        // Degrees on both sides of the three-edge limit, with full and partial batches.
+        let n = 2 + case % 23;
+        let mut edges = vec![];
+        for u in 0..n {
+            for v in 0..u {
+                if rng.next() % n as u64 <= case as u64 % 9 {
+                    let w = (rng.next() >> 11) as f64 / (1u64 << 52) as f64 - 1.;
+                    let w = if case % 2 == 0 { w } else { (3. * w).round() };
+                    edges.push(Edge { u, v, w });
+                }
+            }
+        }
+        let start: Vec<_> = (0..n).map(|_| rng.next()).collect();
+        for shots in [1, 37, 64] {
+            let mut packed = start.clone();
+            improve(&mut packed, &rules(n, &edges), maxcut::active(shots));
+            for k in 0..64 {
+                let lane = |x: &[u64]| x.iter().map(|v| (v >> k) & 1 != 0).collect::<Vec<_>>();
+                let mut expected = lane(&start);
+                if k < shots {
+                    settle(n, &edges, &mut expected);
+                }
+                assert_eq!(lane(&packed), expected, "case {case}, lane {k} of {shots}");
+            }
         }
     }
 }

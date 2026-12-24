@@ -26,7 +26,7 @@ The reference loads some discovery hardware observations from upstream files. Th
 
 ## Acceptance
 
-- Discrete outputs and ordered draws must match. Compare numerical values with absolute tolerance 10⁻¹⁰ except for the archived chemistry solver, whose existing convergence target is 10⁻⁹ hartree. Require no increase in mean absolute error against archived full CI beyond 10⁻¹⁰ millihartree.
+- Discrete outputs and ordered draws must match. MaxCut requests with `refine` set to false must match the 0.2.4 API. Refined answers must match the local search inside the 0.2.4 engine, which that API did not expose. Compare numerical values with absolute tolerance 10⁻¹⁰ except for the archived chemistry solver, whose existing convergence target is 10⁻⁹ hartree. Require no increase in mean absolute error against archived full CI beyond 10⁻¹⁰ millihartree.
 - Check all 24 archived chemistry energies independently, all 60 H2 input streams and 6,000 selected words and scores. Monitor overall scores on 40 MaxCut graphs, 582,563 nonempty lattice arrays, 12 knapsack instances and 38 spin times.
 - Compare all discovery inputs with the reference through the native server. The 22 Aria records use the 4,096-shot public API limit in this test and the full 8,200 shots in the rank, vote and histogram checks. Include custom circuits, the offline examples, invalid requests and the original test suite.
 - Run the independent oracle and Kani checks on each shipped kernel. Their scope is defined in [the individual contracts](algorithms). These checks do not prove the entire binary, floating-point arithmetic, generated instructions or external libraries.
