@@ -7,4 +7,5 @@ authors:
     given-names: Mikko
 version: "0.3.2"
 date-released: 2026-12-19
+license: MIT
 repository-code: "https://github.com/Porismo/Faqe"

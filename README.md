@@ -83,9 +83,9 @@ Contributions are welcome. New solvers and stronger baselines are both useful. T
 
 ## License
 
-No license has been granted yet. You can read the source here. To reuse or redistribute it, [ask the maintainer](https://mikkokotila.com/contact/).
+[MIT License](LICENSE) © 2026 Mikko Kotila.
 
-The [benchmark data](src/faqe/data/NOTICE.md) comes with the terms of each source.
+The [benchmark data](src/faqe/data/NOTICE.md) keeps the terms of its sources. IonQ's Forte data, which FAQE downloads on request, is for noncommercial use only.
 
 ## Citation
 
@@ -96,6 +96,7 @@ Kotila, M. (2026). FAQE (Version 0.3.2) [Computer software]. https://github.com/
 ```bibtex
 @software{Kotila_FAQE_2026,
   author = {Kotila, Mikko},
+  license = {MIT},
   month = dec,
   title = {{FAQE}},
   url = {https://github.com/Porismo/Faqe},

@@ -8,6 +8,7 @@ What changed, newest first. Dates are those of the merge.
 
 ### 2026-12-24
 
+- The project is available under the [MIT License](LICENSE).
 - The project now lives at [github.com/Porismo/Faqe](https://github.com/Porismo/Faqe). GitHub redirects the old address.
 - The README, the documentation and this changelog follow the structure shared by every Porismo project.
 - `examples/cut.json` is the request behind the demonstration in the README.

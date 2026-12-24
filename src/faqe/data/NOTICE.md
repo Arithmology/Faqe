@@ -1,5 +1,7 @@
 # Benchmark data
 
+The [MIT License](../../../LICENSE) covers FAQE itself. The data below keeps the terms of its sources.
+
 - The [MaxCut archive](https://github.com/Quantum-Working-Groups/QAOA-Parameter-Setting/tree/259ed97dec09e496ea109fce61eeffc4e8e65dec) is distributed under [Apache 2.0](maxcut-LICENSE.txt). The compressed files are modified extracts. They combine graph edges, published extrema, qubit mappings, hardware histograms and source locators. Upstream project and contributor attribution remains with the source.
 - The [knapsack archive](https://github.com/SMU-Quantum/quantum-optimization-benchmarks/tree/0385c26ddba21b8d051dfd23f33298ff1d25468f) is distributed under the [MIT license](SMU-LICENSE.txt) by Monit Sharma. The selected hardware results retain only the raw bitstring counts and are renamed to match their instances.
 - [KAIST](https://doi.org/10.6084/m9.figshare.23828004.v1), [Quantinuum](https://github.com/Quantinuum/quantinuum-hardware-h2-benchmark/tree/d422a716977899d7d6603c9efadb44e89e495125) and [nitrogen](https://github.com/jrm874/sqd_data_repository/tree/865bd762d3f96ee79bb362eb3dd46951b48b426e) data are fetched from the publishers on demand. Upstream terms apply. The manifest in sources.json pins each file by URL, byte length and SHA-256. packed.json records the expected hashes for deterministic binary masks generated from the KAIST images.
