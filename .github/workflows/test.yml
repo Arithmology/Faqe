@@ -74,8 +74,10 @@ jobs:
         run: python verification/standalone.py --audit
       - uses: actions/cache@v4
         with:
-          path: ~/.cache/faqe/qoblib
-          key: faqe-qoblib-${{ hashFiles('verification/claims.json') }}
+          path: |
+            ~/.cache/faqe/qoblib
+            ~/.cache/faqe/benchmarking-neutral-atom-qpus
+          key: faqe-claims-${{ hashFiles('verification/claims.json', 'verification/neutral-atoms.json') }}
       - name: Judge published hardware claims and check every verdict
         run: python verification/claims.py
       - name: Verify fresh H2 probabilities at all six widths
