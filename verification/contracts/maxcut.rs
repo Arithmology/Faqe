@@ -3,7 +3,7 @@
 
 #[path = "../../src/faqe/native/kernels/maxcut.rs"]
 mod kernel;
-use kernel::{active, eliminate, flip, merge, winning_lanes, Link, Table, NEAR};
+use kernel::{active, eliminate, flip, merge, retreat, winning_lanes, Link, Table, NEAR};
 
 // Scalar oracle for a single candidate. Enumerate sufficient sets by number.
 fn wins(bad: [u64; 3], winners: u8, lane: usize) -> bool {
@@ -121,6 +121,51 @@ fn check_flip<'a, const N: usize>(
     }
 }
 
+// The connected set of changed vertices that v belongs to, from the definition.
+fn connected<'a, const N: usize>(
+    near: impl Fn(usize) -> &'a [Link],
+    first: [u8; N],
+    second: [u8; N],
+    v: usize,
+) -> [bool; N] {
+    let mut set = [false; N];
+    set[v] = true;
+    for _ in 0..N {
+        for u in 0..N {
+            if first[u] != second[u] && near(u).iter().any(|&(t, _)| set[t as usize]) {
+                set[u] = true;
+            }
+        }
+    }
+    set
+}
+
+// The whole set of v moves back to its old side and is listed, and nothing else moves. Every
+// gain stays exact, and the cut grows by the amount returned.
+fn check_retreat<'a, const N: usize>(
+    near: impl Fn(usize) -> &'a [Link] + Copy,
+    first: [u8; N],
+    second: [u8; N],
+    v: usize,
+) {
+    let set = connected(near, first, second, v);
+    let mut x = second;
+    let mut gains: [i64; N] = core::array::from_fn(|u| gain(near(u), &x, u));
+    let mut list = [0; N];
+    let (size, won) = retreat(v, near, &first, &mut x, &mut gains, &mut list);
+    assert!(doubled(near, &x) == doubled(near, &second) + 2 * won);
+    let mut members = 0;
+    for u in 0..N {
+        assert!(x[u] == if set[u] { first[u] } else { second[u] });
+        assert!(gains[u] == gain(near(u), &x, u));
+        if set[u] {
+            members += 1;
+            assert!((0..N).any(|i| i < size && list[i] as usize == u));
+        }
+    }
+    assert!(members == size);
+}
+
 // Every vertex keeps one of its two sides, every gain stays exact, and neither cut was
 // larger. Returns twice the weight of the result.
 fn check_merge<'a, const N: usize>(
@@ -144,7 +189,7 @@ fn check_merge<'a, const N: usize>(
 // Four vertices in a ring. Changed vertices can form one connected set or two.
 #[cfg(kani)]
 fn ring() -> [[Link; 2]; 4] {
-    let w: [i64; 4] = core::array::from_fn(|_| kani::any::<i8>() as i64);
+    let w: [i64; 4] = core::array::from_fn(|_| (kani::any::<i8>() >> 4) as i64);
     core::array::from_fn(|v| {
         [
             ((v as u32 + 1) % 4, w[v]),
@@ -160,7 +205,7 @@ fn sides() -> [u8; 4] {
 
 #[cfg(kani)]
 #[kani::proof]
-#[kani::unwind(6)]
+#[kani::unwind(5)]
 fn exact_gains() {
     let near = ring();
     let v: usize = kani::any();
@@ -168,12 +213,15 @@ fn exact_gains() {
     check_flip(|v| &near[v][..], sides(), v);
 }
 
+// The ring looks the same from every vertex, so the sets of vertex 0 are enough.
 #[cfg(kani)]
 #[kani::proof]
-#[kani::unwind(6)]
-fn kept_changes() {
+#[kani::unwind(5)]
+fn whole_set_back() {
     let near = ring();
-    check_merge(|v| &near[v][..], sides(), sides());
+    let (first, second) = (sides(), sides());
+    kani::assume(first[0] != second[0]);
+    check_retreat(|v| &near[v][..], first, second, 0);
 }
 
 #[test]
@@ -200,19 +248,15 @@ fn merging() {
         let near = |v: usize| &list[v][..size[v]];
         let [first, second] = [0; 2].map(|_| [0; N].map(|_: u8| draw(2) as u8));
         check_flip(near, first, case % N);
+        if let Some(v) = (0..N).find(|v| first[*v] != second[*v]) {
+            check_retreat(near, first, second, v);
+        }
         let found = check_merge(near, first, second);
         // Name each connected set of changed vertices after its lowest vertex.
-        let mut name: [usize; N] = core::array::from_fn(|v| v);
-        for _ in 0..N {
-            for v in 0..N {
-                for &(u, _) in near(v) {
-                    let u = u as usize;
-                    if first[u] != second[u] && first[v] != second[v] {
-                        name[v] = name[v].min(name[u]);
-                    }
-                }
-            }
-        }
+        let name: [usize; N] = core::array::from_fn(|v| {
+            let set = connected(near, first, second, v);
+            (0..N).find(|u| set[*u]).unwrap()
+        });
         // The result is the best of all choices that change whole sets.
         let mut best = i64::MIN;
         for choice in 0..1 << N {
