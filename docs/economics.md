@@ -1,4 +1,8 @@
-# Six workloads, measured quality and modeled compute costs
+# FAQE economics
+
+Six workloads with measured quality and modeled compute costs.
+
+[README](../README.md) · [Documentation](README.md) · [Guide](guide.md) · [Reference](reference.md)
 
 17 December 2026 · USD · Apple M1 Max · No hardware orders placed
 
