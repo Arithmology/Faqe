@@ -174,7 +174,12 @@ pub fn amplitude(a: &[f64], good: &[usize], bits: u32) -> Result<Value> {
             best = k
         }
     }
-    Ok(json!({"values":values,"probabilities":mass,"grover_steps":n-1,"estimate":values[best]}))
+    // The most likely value is never further than this from the exact probability. See
+    // docs/algorithms/amplitude_estimation.md.
+    let bound = PI / (2 * n) as f64;
+    Ok(
+        json!({"values":values,"probabilities":mass,"grover_steps":n-1,"estimate":values[best],"error_bound":bound}),
+    )
 }
 
 // Clause states are ordered. Reflection shapes are unordered. Build both
@@ -348,4 +353,27 @@ pub fn backtracking(n: usize, clauses: &[Vec<i64>], bits: u32) -> Result<Value> 
     Ok(
         json!({"status":if cur==1{"found"}else{"unknown"},"assignment":(cur==1).then_some(value),"zero_phase_probability":p,"branches":branch,"nodes":w.sizes[root]}),
     )
+}
+
+/// The walk's assignment. If it finds none, try them all, so that the answer is always settled.
+pub fn decide(n: usize, clauses: &[Vec<i64>], bits: u32) -> Result<Value> {
+    let mut out = backtracking(n, clauses, bits)?;
+    if out["assignment"].is_null() {
+        // The variables that each clause wants false, then those it wants true.
+        let wanted: Vec<_> = clauses
+            .iter()
+            .map(|clause| {
+                let mut masks = [0u64; 2];
+                for &v in clause {
+                    masks[usize::from(v > 0)] |= 1 << (v.unsigned_abs() - 1);
+                }
+                masks
+            })
+            .collect();
+        let works = |x: &u64| wanted.iter().all(|[no, yes]| !x & no | x & yes != 0);
+        let first = (0..1u64 << n).find(works);
+        out["status"] = json!(if first.is_some() { "found" } else { "none" });
+        out["assignment"] = json!(first);
+    }
+    Ok(out)
 }

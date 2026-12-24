@@ -16,6 +16,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from importlib.metadata import version
 from pathlib import Path
+from struct import unpack_from
 
 import numpy as np
 
@@ -23,6 +24,8 @@ import faqe
 from faqe.benchmarks import TASKS
 from faqe.circuits.exact import sample
 from faqe.datasets import fetch, lattice
+from faqe.knapsack import inputs
+from faqe.lattice import _sites, optimum
 from faqe.native import executable
 from faqe.optimization import cuts
 
@@ -245,9 +248,29 @@ def audit():
     from mcp import ClientSession, StdioServerParameters
     from mcp.client.stdio import stdio_client
     from performance import capture
+    from proof import CHECKS
     from proof import check as prove
 
     from faqe import chemistry
+
+    def compare(req, new):
+        """An answer may differ from 0.2.4 only if it is better, and its claim must hold."""
+        old = faqe.solve(req)
+        if new.get("best", 0) > old.get("best", 0):
+            del old["best"], old["answer"]
+        if old.get("status") == "unknown":
+            del old["status"], old["assignment"]
+        check(old, new)
+        # Too few samples settle nothing, and some problems are out of reach.
+        claim = (
+            req["task"] in CHECKS
+            and new.get("proof", True) is not None
+            and new.get("period", 0) is not None
+            and new.get("complete", True)
+        )
+        if claim:
+            prove(req, new)
+        return claim
 
     async def verify():
         params = StdioServerParameters(command=str(BINARY), args=["mcp"])
@@ -265,7 +288,8 @@ def audit():
                 result = await c.call_tool("solve", {"request": req})
                 assert not result.isError, (name, result.content)
                 if name != "nitrogen":
-                    check(faqe.solve(req), result.structuredContent)
+                    claim = compare(req, result.structuredContent)
+                    assert claim == (name != "rcs")
                 else:
                     assert -110 < result.structuredContent["energy_hartree"] < -108
             invalid = await c.call_tool(
@@ -327,6 +351,7 @@ def audit():
             for name in TASKS[6:]:
                 fn = getattr(discovery, name)
                 cases = capture(name)
+                proven = 0
                 for args in cases:
                     req = dict(
                         task=name, **dict(inspect.signature(fn).bind(*args).arguments)
@@ -336,8 +361,8 @@ def audit():
                         # The archive uses 8200 draws. The public API caps a
                         # request at 4096. Check full batches in quality().
                         req["shots"] = 4096
-                    check(faqe.solve(req), solve(req))
-                print(name, len(cases), "checked", flush=True)
+                    proven += compare(req, solve(req))
+                print(name, len(cases), "checked,", proven, "proven", flush=True)
             rng = random.Random(741)
             for n in range(2, 12):
                 edges = [
@@ -357,7 +382,7 @@ def audit():
                 prove(req, out)
                 refined(req, out)
                 req = dict(task="independent_set", n=n, edges=edges, seed=n)
-                check(faqe.solve(req), solve(req))
+                assert compare(req, solve(req))
             # Raw samples of dense signed graphs leave the most to refine.
             dense = random.Random(8227)
             for n in (30, 60, 90):
@@ -393,7 +418,8 @@ def audit():
                         # All runs share the graph's proof, so check it once.
                         if r == 0:
                             proof = out["proof"]
-                            check(prove(req, out), graph["high"], 1e-9)
+                            prove(req, out)
+                            check(out["best"], graph["high"], 1e-9)
                         assert out["proof"] == proof
                         old = refined(req, out)
                         raw = solve(dict(req, refine=False))
@@ -401,6 +427,44 @@ def audit():
                             best[name] += v["best"] >= graph["high"] - 1e-9
             print("maxcut runs at the published maximum, of 200:", best, flush=True)
             assert best["proven"] == 200
+            for path in sorted((ROOT / "src/faqe/data/knapsack").glob("*.dat")):
+                *data, largest = inputs(path)
+                values, weights, capacity = (x.tolist() for x in data)
+                req = dict(
+                    task="knapsack", values=values, weights=weights, capacity=capacity
+                )
+                out = solve(req)
+                assert compare(req, out) and out["best"] == largest, path
+            arrays = 0
+            for i in range(1, 46):
+                archive = lattice(i).read_bytes()
+                for j in dense.sample(range(len(archive) // 72), 20):
+                    columns = unpack_from("<18H", archive, 72 * j)
+                    sites, edges = _sites(columns)
+                    if sites:
+                        req = dict(task="independent_set", n=len(sites), seed=j)
+                        req["edges"] = [[u, v] for u, v, _ in edges]
+                        out = solve(req)
+                        assert compare(req, out) and out["best"] == optimum(columns)
+                        arrays += 1
+            print(
+                "knapsack optima proven: 12. Array optima proven:", arrays, flush=True
+            )
+            for _ in range(60):
+                # At long times 0.2.4 itself is off by more than the usual tolerance.
+                n, top = 2 * dense.randrange(1, 129), 10 ** dense.randrange(7)
+                times = [dense.uniform(0, top) for _ in range(20)]
+                req = dict(task="spin", n=n, times=times)
+                prove(req, solve(req))
+                k = 2 ** dense.randrange(1, 7)
+                req = dict(
+                    task="amplitude_estimation",
+                    amplitudes=[dense.gauss(0, 1) for _ in range(k)],
+                    good=dense.sample(range(k), dense.randrange(k + 1)),
+                    bits=dense.randrange(1, 13),
+                )
+                assert compare(req, solve(req))
+            print("spin and amplitude error bounds hold in 60 cases each", flush=True)
             for family in ["clique", "cycle", "pairs"]:
                 for n in (4, 8, 12, 128):
                     req = dict(task="rcs", family=family, n=n, shots=20, seed=10)

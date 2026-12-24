@@ -10,7 +10,9 @@ Let A = w(L + R). The first T coefficients of G satisfy
 
     (1 + z + (1 − z) A) G = 1 − z + (1 + z) A    modulo zᵀ.
 
-The caller takes the triangularly weighted return probability and prefers the zero branch within 10⁻¹². A returned assignment is a witness. Failure to find one means unknown.
+The caller takes the triangularly weighted return probability and prefers the zero branch within 10⁻¹². The walk can miss a solution at finite precision.
+
+If it finds none, `faqe solve` tries every assignment and returns the first that works. `status` is therefore always `found` or `none`, and `none` means that no assignment satisfies every clause. The probability and the branches in the answer describe the walk alone.
 
 ## Invariant
 
@@ -18,7 +20,7 @@ Before solving coefficient i, all lower coefficients satisfy their equations. Su
 
 ## Termination
 
-The unsolved prefix shrinks by one per iteration. At most 512 coefficients and T(T−1)/2 products. The caller descends at most 12 variables.
+The unsolved prefix shrinks by one per iteration. At most 512 coefficients and T(T−1)/2 products. The caller descends at most 12 variables and tries at most 4,096 assignments.
 
 ## Storage
 
@@ -26,4 +28,6 @@ The unsolved prefix shrinks by one per iteration. At most 512 coefficients and T
 
 ## Evidence
 
-[Proof and oracle](../../verification/contracts/backtracking.rs) check both possible terminal signs for each child at two steps. Kani proves the unit-weight return, and the oracle covers all 12 weights. Dense reflection tests and a 250-instance differential check cover longer walks within 10⁻¹⁰. Run `faqe benchmark backtracking` for the Sudoku and CNF controls. There is no matching hardware archive.
+[Proof and oracle](../../verification/contracts/backtracking.rs) check both possible terminal signs for each child at two steps. Kani proves the unit-weight return, and the oracle covers all 12 weights. Dense reflection tests and a 250-instance differential check cover longer walks within 10⁻¹⁰. Run `faqe benchmark backtracking` for the Sudoku and CNF controls, which score the walk alone. There is no matching hardware archive.
+
+The [checker](../../verification/proof.py) tests a returned assignment against every clause. For `none` it tries every assignment itself. A [Rust test](../../tests/standalone.rs) does the same for 400 random formulas at one and two bits, where the walk misses many solutions.

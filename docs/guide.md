@@ -1,6 +1,6 @@
 # FAQE guide
 
-Install a binary, solve your own input, read a benchmark and use the library or the MCP server.
+Install a binary, solve your own input, check an answer, read a benchmark and use the library or the MCP server.
 
 [README](../README.md) · [Documentation](README.md) · [Guide](guide.md) · [Reference](reference.md)
 
@@ -11,14 +11,14 @@ Install a binary, solve your own input, read a benchmark and use the library or 
 | Install without Rust | [Install a prebuilt binary](#install-a-prebuilt-binary) |
 | Solve your own problem | [Solve your own input](#solve-your-own-input) |
 | Know what an answer promises | [What each task returns](#what-each-task-returns) |
-| Check that no cut is larger | [Check a MaxCut proof](#check-a-maxcut-proof) |
+| Confirm an answer without FAQE | [Check an answer](#check-an-answer) |
 | Compare with quantum hardware | [Read a benchmark](#read-a-benchmark) |
 | Call FAQE from Rust | [Rust library](#rust-library) |
 | Give FAQE to an agent | [MCP server](#mcp-server) |
 
 ## Install a prebuilt binary
 
-Open a successful `main` run of [Verify FAQE](https://github.com/Porismo/Faqe/actions/workflows/test.yml), which needs a GitHub sign-in to download from. Take `faqe-0.3.4-macos-15` for Apple silicon or `faqe-0.3.4-ubuntu-latest` for Linux on x86-64. Extract the ZIP and run these commands from the extracted directory.
+Open a successful `main` run of [Verify FAQE](https://github.com/Porismo/Faqe/actions/workflows/test.yml), which needs a GitHub sign-in to download from. Take `faqe-0.3.5-macos-15` for Apple silicon or `faqe-0.3.5-ubuntu-latest` for Linux on x86-64. Extract the ZIP and run these commands from the extracted directory.
 
 ```sh
 mkdir -p "$HOME/.local/bin"
@@ -45,24 +45,23 @@ The middle vertex is on one side and both ends are on the other. Both edges cros
 
 | Tasks | Result |
 | --- | --- |
-| `maxcut` | A cut and its weight, with a proof that no cut weighs more when the graph is within reach |
-| `independent_set`, `knapsack` | A heuristic solution and its score. It is not proved optimal |
-| `spin` | Magnetization over time after an Ising quench |
+| `maxcut`, `independent_set`, `knapsack` | A solution and its score, with a proof that none is better when the problem is within reach |
+| `spin` | Magnetization over time after an Ising quench, with an error bound |
 | `nitrogen` | Selected configuration interaction energy of N₂ in hartree |
 | `rcs` | Counts from a clipped random-circuit distribution, with bit zero on the right |
-| `backtracking` | A witness, or an unknown status |
+| `backtracking` | An assignment that satisfies every clause, or the status `none` |
 | `polynomial_learning` | The terms of a Boolean polynomial |
 | `simon` | An estimate of the period |
-| `amplitude_estimation` | An estimate with its probability distribution |
+| `amplitude_estimation` | An estimate with its probability distribution and an error bound |
 | `group_testing` | The detected items and whether the search was complete |
 
 MaxCut improves every sampled cut by flipping single vertices, then searches for the largest cut exactly. Set `"refine": false` in the request to get raw samples, which is what the hardware benchmark compares.
 
 The [algorithm pages](algorithms/) state the guarantee of each solver and the evidence for it.
 
-## Check a MaxCut proof
+## Check an answer
 
-The proof is an order for removing the vertices one at a time. Repeating the removal in that order gives the exact weight of the largest cut, so nobody has to trust the search that found the answer. The [checker](../verification/proof.py) needs only Python and runs no FAQE code.
+For nine of the eleven tasks nobody has to trust FAQE. The [checker](../verification/proof.py) confirms an answer from the request alone. It needs only Python and runs no FAQE code.
 
 ```sh
 faqe solve < request.json > answer.json
@@ -71,7 +70,23 @@ python verification/proof.py request.json answer.json
 
 It prints `Proven. No cut weighs more than 3.0.` for the path above. If anything is wrong, it says what and exits with an error.
 
-`proof` is null when the exact search would take too much time or memory, and with `"refine": false`. A larger cut may then exist. In our tests every random graph with three edges per vertex got a proof up to 100 vertices, as did every one with about nine edges per vertex up to 40. Larger graphs get one if they are sparse enough, such as a path or a narrow grid.
+| Task | What the checker confirms |
+| --- | --- |
+| `maxcut` | No cut weighs more |
+| `independent_set` | No independent set is larger |
+| `knapsack` | No packing is worth more |
+| `backtracking` | The assignment satisfies every clause, or no assignment does |
+| `polynomial_learning` | The polynomial gives the whole table |
+| `simon` | The table has this period and no other |
+| `group_testing` | These items are positive and no others |
+| `spin` | No value is off by more than `error_bound` |
+| `amplitude_estimation` | The estimate is within `error_bound` of the exact probability |
+
+It cannot check `nitrogen`, which would take the whole wavefunction, or `rcs`, whose answer is a random sample.
+
+The first three tasks return a `proof`: an order for removing the vertices one at a time, or a price for each resource. It lets the checker repeat the exact search quickly. A wrong proof cannot make a wrong answer pass.
+
+`proof` is null when the exact search would take too much time or memory, and for MaxCut with `"refine": false`. A better answer may then exist. In our tests every random graph with three edges per vertex got a proof up to 100 vertices, as did every one with about nine edges per vertex up to 40. Larger graphs get one if they are sparse enough, such as a path or a narrow grid. Every random knapsack got one up to 150 items with one or two resources, and up to 40 items with five.
 
 ## Read a benchmark
 

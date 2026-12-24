@@ -4,6 +4,7 @@ use anyhow::{ensure, Result};
 use serde_json::{json, Value};
 use std::collections::HashSet;
 pub(crate) mod exact;
+mod prices;
 pub type Edge = (usize, usize, f64);
 
 fn row(bits: &[u64], n: usize, k: usize) -> impl Iterator<Item = u8> + '_ {
@@ -58,7 +59,7 @@ pub fn cut(n: usize, edges: &[Edge], seed: u64, shots: usize, refine: bool) -> R
         if score > raw {
             answer = row(&bits, n, index).collect();
         }
-        proof = exact::prove(n, edges, &mut answer).map(|order| json!({"elimination_order":order}));
+        proof = exact::cut(n, edges, &mut answer).map(|order| json!({"elimination_order":order}));
     }
     Ok(json!({"best":weight(edges, &answer),"answer":answer,"proof":proof}))
 }
@@ -74,16 +75,20 @@ pub fn independent(n: usize, edges: &[(usize, usize)], seed: u64) -> Result<Valu
         near[j].push(i);
     }
     let proposal = engine::draw(n, edges, seed);
-    let mut picked = vec![false; n];
+    let mut picked = vec![0; n];
     for b in [true, false] {
         for i in 0..n {
-            if proposal[i] == b && near[i].iter().all(|&j| !picked[j]) {
-                picked[i] = true
+            if proposal[i] == b && near[i].iter().all(|&j| picked[j] == 0) {
+                picked[i] = 1
             }
         }
     }
-    let answer = (0..n).filter(|&i| picked[i]).collect::<Vec<_>>();
-    Ok(json!({"best":answer.len(),"answer":answer}))
+    let proof = exact::set(n, edges, &mut picked).map(|order| json!({"elimination_order":order}));
+    let answer = (0..n).filter(|&i| picked[i] == 1).collect::<Vec<_>>();
+    Ok(json!({"best":answer.len(),"answer":answer,"proof":proof}))
+}
+fn dot(x: &[u8], amounts: &[u64]) -> u64 {
+    x.iter().zip(amounts).map(|(&b, &v)| b as u64 * v).sum()
 }
 pub struct Pack<'a> {
     values: &'a [u64],
@@ -145,6 +150,24 @@ impl<'a> Pack<'a> {
             edges,
         })
     }
+    // The costs of one item in every resource.
+    fn row(&self, item: usize) -> &[u8] {
+        let size = 8 * self.capacity.len();
+        &self.costs[size * item..][..size]
+    }
+    /// The value of a best packing if the search for it finishes in time.
+    pub fn optimum(&self) -> Option<u64> {
+        let mut x = vec![0; self.values.len()];
+        prices::prove(self, &mut x).map(|_| dot(&x, self.values))
+    }
+    pub fn solve(&self, seed: u64, shots: usize) -> Result<Value> {
+        let mut out = self.metrics(&self.sample(seed, shots, false))?;
+        let mut answer: Vec<u8> = serde_json::from_value(out["answer"].take())?;
+        out["proof"] = json!(prices::prove(self, &mut answer).map(|p| json!({"prices":p})));
+        out["best"] = json!(dot(&answer, self.values));
+        out["answer"] = json!(answer);
+        Ok(out)
+    }
     pub fn sample(&self, seed: u64, shots: usize, random: bool) -> Vec<u8> {
         let n = self.values.len();
         let bits = engine::proposals(n, &self.edges, seed, shots, random);
@@ -159,7 +182,6 @@ impl<'a> Pack<'a> {
         );
         let (mut raw_best, mut raw_valid, mut best, mut total, mut index) = (0, 0, 0, 0u64, 0);
         let mut seen = HashSet::new();
-        let dot = |a: &[u8], w: &[u64]| a.iter().zip(w).map(|(&b, &v)| b as u64 * v).sum::<u64>();
         for (i, (x, fixed)) in raw.chunks_exact(n).zip(y.chunks_exact(n)).enumerate() {
             seen.insert(x);
             if self

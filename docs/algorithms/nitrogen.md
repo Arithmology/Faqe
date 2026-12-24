@@ -27,3 +27,5 @@ There are exactly 10 occupied pairs and 55 virtual pairs, yielding 550 scores. T
 ## Evidence
 
 [Proof and oracle](../../verification/contracts/nitrogen.rs) prove particle conservation and domain rejection for all excitation indices. An independent enumeration checks tie order. The paired release audit compares energies on 24 archived bond lengths. Run `faqe benchmark nitrogen` for the energy comparison. Kani excludes integral generation, orbital optimization, ranking accuracy and the eigensolver.
+
+The [checker](../../verification/proof.py) does not cover this task. The energy is an upper bound from a chosen set of configurations. Confirming it would take the integrals and the whole wavefunction, which the answer does not contain.

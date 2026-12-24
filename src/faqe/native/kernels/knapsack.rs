@@ -1,25 +1,34 @@
 #![forbid(unsafe_code)]
 
+// A packed row contains native u64 values.
+fn costs(row: &[u8]) -> impl Iterator<Item = u64> + '_ {
+    row.chunks_exact(8).map(|w| {
+        let mut bytes = [0; 8];
+        bytes.copy_from_slice(w);
+        u64::from_ne_bytes(bytes)
+    })
+}
+
 // Test all capacities before spending any of them. A rejected item must
-// leave every resource intact. The packed row contains native u64 values.
+// leave every resource intact.
 pub fn spend(remaining: &mut [u64], row: &[u8]) -> bool {
     if remaining.len() > 512 || row.len() != 8 * remaining.len() {
         return false;
     }
-    let costs = || {
-        row.chunks_exact(8).map(|w| {
-            let mut bytes = [0; 8];
-            bytes.copy_from_slice(w);
-            u64::from_ne_bytes(bytes)
-        })
-    };
-    if remaining.iter().zip(costs()).any(|(&r, w)| w > r) {
+    if remaining.iter().zip(costs(row)).any(|(&r, w)| w > r) {
         return false;
     }
-    for (r, w) in remaining.iter_mut().zip(costs()) {
+    for (r, w) in remaining.iter_mut().zip(costs(row)) {
         *r -= w;
     }
     true
+}
+
+// What is left of an item's value after paying for all it uses. Unless a price is negative,
+// no packing is worth more than the price of all capacity plus every positive gain.
+pub fn gain(value: i128, prices: &[i128], row: &[u8]) -> i128 {
+    let paid = prices.iter().zip(costs(row));
+    paid.fold(value, |left, (&p, w)| left - p * i128::from(w))
 }
 
 // Process one candidate at a time in stable density order, proposed first.

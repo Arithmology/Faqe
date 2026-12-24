@@ -4,6 +4,13 @@ What changed, newest first. Dates are those of the merge.
 
 [README](README.md) · [Documentation](docs/README.md) · [Contributing](CONTRIBUTING.md)
 
+## 0.3.5
+
+### 2026-12-24
+
+- [One checker](verification/proof.py) confirms the answers of nine tasks without FAQE, all but `nitrogen` and `rcs` ([#19](https://github.com/Porismo/Faqe/pull/19)).
+- `independent_set` and `knapsack` find a best answer and return a proof when the problem is within reach. `spin` and `amplitude_estimation` return an `error_bound`. `backtracking` settles every formula, so its `status` is `found` or `none` and no longer `unknown` ([#19](https://github.com/Porismo/Faqe/pull/19)).
+
 ## 0.3.4
 
 ### 2026-12-24

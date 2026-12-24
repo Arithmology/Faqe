@@ -6,7 +6,7 @@ Everything about FAQE beyond the [README](../README.md), one page per purpose.
 
 ## Start here
 
-- [Guide](guide.md): install a binary, solve your own input, read a benchmark and use the library or the MCP server.
+- [Guide](guide.md): install a binary, solve your own input, check an answer, read a benchmark and use the library or the MCP server.
 - [Reference](reference.md): commands, tasks, request fields and settings.
 
 ## How it works

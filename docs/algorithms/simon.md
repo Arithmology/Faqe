@@ -23,3 +23,5 @@ The word kernel uses u32 scalars. Variates stream directly from PCG64. The valid
 ## Evidence
 
 The [harness](../../verification/contracts/simon.rs) proves range, parity, identity for s = 0 and strict rank order at width 12. It also enumerates every eight-bit support. Dense register tests check seeded order. Run `faqe benchmark simon` for 22 IonQ Aria records and the varied-table controls. The proof covers measurement expansion only.
+
+The [checker](../../verification/proof.py) tests a returned period against the complete table. Two inputs must have equal labels exactly when they differ by the period. An undetermined result stays null, although the table would settle it, because the answer reports what the samples show.

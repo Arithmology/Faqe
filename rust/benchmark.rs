@@ -87,7 +87,7 @@ fn cut() -> Result<Value> {
             }
             hw += scale(best);
             let mut x = vec![0; graph.n];
-            let proof = optimization::exact::prove(graph.n, &graph.edges, &mut x);
+            let proof = optimization::exact::cut(graph.n, &graph.edges, &mut x);
             let largest = optimization::weight(&graph.edges, &x);
             ensure!(
                 proof.is_some() && (largest - graph.high).abs() < 1e-9,
@@ -117,6 +117,7 @@ fn pack() -> Result<Value> {
             .map(|w| w.to_vec())
             .collect::<Vec<_>>();
         let p = optimization::Pack::new(&t[3..3 + n], &weights, &t[t.len() - m..])?;
+        ensure!(p.optimum() == Some(t[2]), "published optimum not proven");
         let mut evaluate = |raw: &[u8], side: usize| -> Result<()> {
             let v = p.metrics(raw)?["best"].as_u64().unwrap();
             scores.push(v);
@@ -139,7 +140,7 @@ fn pack() -> Result<Value> {
         evaluate(&raw, 2)?;
     }
     Ok(
-        json!({"cases":12,"metric":"fraction_of_optimum","local":totals[0]/60.,"hardware":totals[2]/12.,"random_repaired":totals[1]/60.,"reference":1.0,"reference_method":"published optimum","scores":scores}),
+        json!({"cases":12,"metric":"fraction_of_optimum","local":totals[0]/60.,"hardware":totals[2]/12.,"random_repaired":totals[1]/60.,"reference":1.0,"reference_method":"published optima, each proven by branch and bound","scores":scores}),
     )
 }
 fn mis() -> Result<Value> {

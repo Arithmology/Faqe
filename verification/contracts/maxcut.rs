@@ -30,9 +30,10 @@ fn packed_decisions() {
     assert!((flips & bit != 0) == (lane < remaining && wins(bad, winners, lane)));
 }
 
-// Add up every edge and table for one side of the eliminated vertex, from the definition.
-fn total(weights: &[i128], tables: &[Table], s: usize, side: usize) -> i128 {
-    let mut sum = 0;
+// Add up the gain, every edge and every table for one side of the eliminated vertex, from the
+// definition.
+fn total(weights: &[i128], gain: i128, tables: &[Table], s: usize, side: usize) -> i128 {
+    let mut sum = if side == 1 { gain } else { 0 };
     for (j, w) in weights.iter().enumerate() {
         if (s >> j) & 1 != side {
             sum += w;
@@ -72,12 +73,13 @@ fn better_side() {
     }];
     let mut best = [0; 4];
     let mut sides = [0];
-    eliminate(&x[..2], &mut tables, &mut best, &mut sides);
+    let gain = kani::any::<i8>() as i128;
+    eliminate(&x[..2], gain, &mut tables, &mut best, &mut sides);
     let s: usize = kani::any();
     kani::assume(s < 4);
     let side = (sides[0] >> s) as usize & 1;
-    assert!(best[s] == total(&x[..2], &tables, s, side));
-    assert!(best[s] >= total(&x[..2], &tables, s, 1 - side));
+    assert!(best[s] == total(&x[..2], gain, &tables, s, side));
+    assert!(best[s] >= total(&x[..2], gain, &tables, s, 1 - side));
 }
 
 #[test]
@@ -116,15 +118,16 @@ fn elimination() {
         let mut tables = [make(0), make(1), make(2)];
         let mut best = [0; 128];
         let mut sides = [0; 2];
-        let weights = &x[3][..near];
+        let (weights, gain) = (&x[3][..near], x[3][near]);
         eliminate(
             weights,
+            gain,
             &mut tables[..count],
             &mut best[..1 << near],
             &mut sides,
         );
         for s in 0..1 << near {
-            let [zero, one] = [0, 1].map(|side| total(weights, &tables[..count], s, side));
+            let [zero, one] = [0, 1].map(|side| total(weights, gain, &tables[..count], s, side));
             assert_eq!(best[s], zero.max(one));
             assert_eq!((sides[s / 64] >> (s % 64)) & 1 == 1, one > zero);
         }

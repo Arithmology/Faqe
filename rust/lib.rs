@@ -158,10 +158,7 @@ pub fn solve(input: Value) -> Result<Value> {
             capacity,
             shots,
             seed,
-        } => {
-            let p = optimization::Pack::new(&values, &weights, &capacity)?;
-            p.metrics(&p.sample(seed, checked(shots)?, false))?
-        }
+        } => optimization::Pack::new(&values, &weights, &capacity)?.solve(seed, checked(shots)?)?,
         Request::Spin { n, times } => {
             ensure!(
                 !times.is_empty()
@@ -174,7 +171,9 @@ pub fn solve(input: Value) -> Result<Value> {
                 kernels::spin::simulation(n, &times, &mut y, f64::sin_cos, f64::sqrt),
                 "expected even spin count in 2..256"
             );
-            json!({"times":times,"magnetization":y})
+            // The rounding errors add up to less than this. See docs/algorithms/spin.md.
+            let bound = (1. + times.iter().fold(0., |a, &t| f64::max(a, t))) * 2f64.powi(-46);
+            json!({"times":times,"magnetization":y,"error_bound":bound})
         }
         Request::Nitrogen { bond_angstrom } => {
             json!({"bond_angstrom":bond_angstrom,"orbitals":"fresh RHF","energy_hartree":chemistry::fresh(bond_angstrom)?,"configurations":chemistry::FRESH.pow(2)})
@@ -187,7 +186,7 @@ pub fn solve(input: Value) -> Result<Value> {
             seed,
             cells,
         } => circuits::solve(n, &family, &gates, checked(shots)?, seed, cells)?,
-        Request::Backtracking { n, clauses, bits } => discovery::backtracking(n, &clauses, bits)?,
+        Request::Backtracking { n, clauses, bits } => discovery::decide(n, &clauses, bits)?,
         Request::PolynomialLearning { table, degree } => discovery::polynomial(table, degree)?,
         Request::Simon { table, shots, seed } => discovery::simon(&table, checked(shots)?, seed)?,
         Request::AmplitudeEstimation {
