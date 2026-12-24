@@ -24,4 +24,4 @@ The repair kernel uses 20 padded u16 words (40 bytes) of scratch, 18 u16 words (
 
 The [harness](../../verification/contracts/independent_set.rs) proves subset, independence and exact greedy order with Kani for every pair of full board masks, including padding. Every rejected proposal must have a selected proposal earlier in the order. Every other rejection must have a previously selected neighbor. These witnesses also establish maximality. A second proof compares a column to a scalar scan. The unwind limits are 20 and 12 with unwinding assertions enabled. A coordinate oracle checks order on all 786,432 pairs of 3 × 3 masks at three placements and on full-size cases.
 
-Run `faqe benchmark independent_set` for the [archived comparison](../METHODS.md). The proofs cover repair only. The general-graph solver, the proposal distribution and the exact optimum are outside their scope.
+Run `faqe benchmark independent_set` for the [archived comparison](../methods.md). The proofs cover repair only. The general-graph solver, the proposal distribution and the exact optimum are outside their scope.

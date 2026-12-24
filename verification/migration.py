@@ -1,4 +1,4 @@
-"""Paired release audit. See docs/MIGRATION.md for scope and replay commands."""
+"""Paired release audit. See docs/migration.md for scope and replay commands."""
 
 import argparse
 import gzip

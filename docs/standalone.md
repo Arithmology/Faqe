@@ -1,6 +1,10 @@
-# Standalone release audit
+# FAQE standalone audit
 
-[0.2.4](https://github.com/Arithmology/Faqe/tree/d010f2b2434515736edf937c1d6b72874dc4480c) is the independent executable reference. Production is a Cargo library, JSON CLI and MCP server. The old Python package is available at the pinned revision for verification. A Python caller can use the JSON or MCP interface.
+How a release is checked against the previous engine.
+
+[README](../README.md) · [Documentation](README.md) · [Guide](guide.md) · [Reference](reference.md)
+
+[0.2.4](https://github.com/Porismo/Faqe/tree/d010f2b2434515736edf937c1d6b72874dc4480c) is the independent executable reference. Production is a Cargo library, JSON CLI and MCP server. The old Python package is available at the pinned revision for verification. A Python caller can use the JSON or MCP interface.
 
 ## Reproduce
 
@@ -39,7 +43,7 @@ Fresh N₂ solves generate 6-31G integrals and run restricted Hartree–Fock. A 
 
 ## Fresh H2 contraction
 
-The production benchmark takes the QASM from the original H2 archives. The published shot strings and probabilities supply only the hardware XEB comparator. The [archived callback streams](MIGRATION.md#circuit-scores) are independent test data. Only the audit executable has a replay mode. Timing a replay measures the sampler alone.
+The production benchmark takes the QASM from the original H2 archives. The published shot strings and probabilities supply only the hardware XEB comparator. The [archived callback streams](migration.md#circuit-scores) are independent test data. Only the audit executable has a replay mode. Timing a replay measures the sampler alone.
 
 The quick check runs a published probability at each width, checks the CPU fallback on macOS, and completes 100 draws on the first circuit of each width through 20 qubits. For a full audit, run the following after building both targets and installing the frozen reference above. The [manual Linux workflow](../.github/workflows/rcs.yml) distributes the ten circuit indices across runners.
 
@@ -52,6 +56,6 @@ python verification/fresh.py --compare --out fresh
 
 The [verifier](../verification/fresh.py) compares independent processes in randomized order, with the original 100 draws per circuit and the same seeds. For each width, compare the ten paired processes by median elapsed time, CPU time and peak RSS. Peak RSS excludes separately allocated GPU resources. The baseline is the complete 0.2.4 numerical contractor. Each case must reproduce all unique requests and the exact ordered draws from the same platform. The Python sampler also independently consumes the fresh weights. Each weight is checked to 10⁻¹⁰ through 20 qubits and 10⁻⁵ + 5 × 10⁻⁶ |weight| for the single-precision maps at 24–32 qubits. The published probability comparison allows a 10⁻⁸ floor for archive rounding. See the [RCS contract](algorithms/rcs.md) for storage bounds and evidence limits.
 
-The Linux reference capture used two different OpenBLAS reduction orders. Repeating the original programs with [controlled arithmetic](https://github.com/Arithmology/Faqe/actions/runs/50510212254) identified Haswell for zero-based indices 1–3 and SkylakeX for the other seven at 12 and 16 qubits. The Rust implementation reproduces those arithmetic orders on any x86-64 CPU without linking OpenBLAS. The verifier requests the matching Python kernel when available. On a host lacking AVX-512, it also records the native Python result and compares XEB on identical words. Every freshly computed weight, all archived draws and the Python decisions on the Rust weights must still agree. No reference score is used by the production library.
+The Linux reference capture used two different OpenBLAS reduction orders. Repeating the original programs with [controlled arithmetic](https://github.com/Porismo/Faqe/actions/runs/50510212254) identified Haswell for zero-based indices 1–3 and SkylakeX for the other seven at 12 and 16 qubits. The Rust implementation reproduces those arithmetic orders on any x86-64 CPU without linking OpenBLAS. The verifier requests the matching Python kernel when available. On a host lacking AVX-512, it also records the native Python result and compares XEB on identical words. Every freshly computed weight, all archived draws and the Python decisions on the Rust weights must still agree. No reference score is used by the production library.
 
-To isolate the 32-qubit optimization, build the release example `rcs-audit` from [FAQE 0.3.1](https://github.com/Arithmology/Faqe/commit/dc435e16490b8c015add62106ddaaa4645e9223c) in a separate checkout. Replace `--paired` above with `--rust-baseline /path/to/old/rcs-audit` and use `--compare-32` for the final command. The Linux workflow offers the same option as `rust_baseline`. Both versions contract every circuit from QASM. Check all six widths against the archived streams, the Python sampler and each other. Gate median wall time, CPU time and peak RSS at 32 qubits.
+To isolate the 32-qubit optimization, build the release example `rcs-audit` from [FAQE 0.3.1](https://github.com/Porismo/Faqe/commit/dc435e16490b8c015add62106ddaaa4645e9223c) in a separate checkout. Replace `--paired` above with `--rust-baseline /path/to/old/rcs-audit` and use `--compare-32` for the final command. The Linux workflow offers the same option as `rust_baseline`. Both versions contract every circuit from QASM. Check all six widths against the archived streams, the Python sampler and each other. Gate median wall time, CPU time and peak RSS at 32 qubits.

@@ -1,4 +1,8 @@
-# What a laptop reproduced
+# FAQE comparison
+
+What a laptop reproduced, task by task.
+
+[README](../README.md) · [Documentation](README.md) · [Guide](guide.md) · [Reference](reference.md)
 
 17 December 2026 · Apple M1 Max · All quantum comparisons use archived observations.
 
@@ -28,7 +32,7 @@ The first five classical references are exact within the respective models. The 
 
 Both local columns use measured wall seconds divided by 3,600 at $1/device-hour. Economically, classical algorithms are the relevant alternative. Exact elimination matched all 40 MaxCut maxima at a lower median cost. Since 0.3.4 `faqe solve` includes it and reaches 100% on these graphs. The FAQE column keeps the raw samples. The analytic spin curve was about 129 times cheaper than covariance evolution. Independent-set greedy fill scored 95.98%. Uniform knapsack guesses with repair scored 99.04%.
 
-The price scenarios in [the costing notes](ECONOMICS.md) use [IBM](https://www.ibm.com/quantum/products), a [QuEra proxy](https://aws.amazon.com/braket/pricing/) for KAIST and an [H2 subscription allocation](https://learn.microsoft.com/en-us/azure/quantum/pricing) for spin and circuits. They exclude grants, queueing and hybrid CPU work. No matched invoices or equal-quality cost comparison are available.
+The price scenarios in [the costing notes](economics.md) use [IBM](https://www.ibm.com/quantum/products), a [QuEra proxy](https://aws.amazon.com/braket/pricing/) for KAIST and an [H2 subscription allocation](https://learn.microsoft.com/en-us/azure/quantum/pricing) for spin and circuits. They exclude grants, queueing and hybrid CPU work. No matched invoices or equal-quality cost comparison are available.
 
 ## Measurement details
 

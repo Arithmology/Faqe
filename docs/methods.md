@@ -1,4 +1,8 @@
-# How FAQE computes the comparisons
+# FAQE methods
+
+How each comparison is computed.
+
+[README](../README.md) · [Documentation](README.md) · [Guide](guide.md) · [Reference](reference.md)
 
 ## Optimization and physics
 

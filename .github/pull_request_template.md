@@ -1,6 +1,6 @@
 ## Algorithm changes
 
-For a new or revised solver, link the completed [algorithm template](https://github.com/Arithmology/Faqe/blob/main/docs/ADDING_ALGORITHMS.md) and its evidence. Omit this section for unrelated changes.
+For a new or revised solver, link the completed [algorithm template](https://github.com/Porismo/Faqe/blob/main/docs/adding-algorithms.md) and its evidence. Omit this section for unrelated changes.
 
 - [ ] Mathematical specification with preconditions, postconditions, invariants and termination bounds
 - [ ] Portable safe Rust kernel with fixed storage and no allocation
