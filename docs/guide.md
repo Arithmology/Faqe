@@ -117,7 +117,7 @@ faqe judge < claim.json > verdict.json
 python verification/proof.py claim.json verdict.json
 ```
 
-For the claim above it prints `Proven. The claim is beaten by FAQE's answer. No independent set has more than 3 vertices.` FAQE has judged [70 published hardware results](claims.md) this way.
+For the claim above it prints `Proven. The claim is beaten by FAQE's answer. No independent set has more than 3 vertices.` FAQE has judged [152 published hardware results](claims.md) this way.
 
 ## Read a benchmark
 

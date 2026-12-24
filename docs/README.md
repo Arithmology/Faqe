@@ -18,7 +18,7 @@ Everything about FAQE beyond the [README](../README.md), one page per purpose.
 ## Results
 
 - [Comparison](comparison.md): what a laptop reproduced, task by task.
-- [Published claims](claims.md): what FAQE says about 70 results from quantum hardware.
+- [Published claims](claims.md): what FAQE says about 152 results from quantum hardware.
 - [Discovery](discovery.md): the five discovery tasks and what the evidence supports.
 - [Economics](economics.md): the same workloads with modeled compute costs.
 

@@ -8,7 +8,7 @@ How close can a laptop get to a result measured on quantum hardware? A published
 
 A quantum SDK lets you submit a job to hardware. FAQE goes the other way: it solves the same task on your machine, offline and without credentials, and scores both results with the same metric.
 
-FAQE can also settle a claim. Of 70 [published hardware results](docs/claims.md) on independent sets, it proved that 56 are best possible and found a better answer for the other 14. Anyone can check each verdict without FAQE.
+FAQE can also settle a claim. Of 152 [published hardware results](docs/claims.md) on independent sets, it proved that 120 are best possible and found a better answer for the other 32. Anyone can check each verdict without FAQE.
 
 **What it leaves out.** FAQE never submits a quantum job. Each benchmark measures one outcome, such as cut weight or energy error. Some comparisons cover only a published special case, and backtracking has no matching hardware result. The [evidence limits](docs/discovery.md) are stated per task.
 

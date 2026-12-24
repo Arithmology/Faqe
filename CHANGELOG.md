@@ -4,6 +4,12 @@ What changed, newest first. Dates are those of the merge.
 
 [README](README.md) · [Documentation](docs/README.md) · [Contributing](CONTRIBUTING.md)
 
+## Unreleased
+
+### 2026-12-24
+
+- FAQE judged 82 more [published results](docs/claims.md) from quantum hardware. 53 come from submissions that QOBLIB had not accepted yet and 29 from two neutral-atom machines. 64 are best possible and 18 are beaten.
+
 ## 0.3.6
 
 ### 2026-12-24
