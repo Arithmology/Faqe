@@ -32,6 +32,7 @@ Every request has a `task`. The table follows [catalog.json](../rust/catalog.jso
 | | `edges` | list of up to `100000` triples `[u, v, weight]` | required |
 | | `shots` | integer from `1` to `4096` | default `4096` |
 | | `seed` | integer from `0` to 2⁶⁴ − 1 | default `0` |
+| | `refine` | boolean | default `true` |
 | `independent_set` | `n` | integer from `1` to `4096` | required |
 | | `edges` | list of up to `100000` pairs | required |
 | | `seed` | integer from `0` to 2⁶⁴ − 1 | default `0` |

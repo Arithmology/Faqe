@@ -67,7 +67,8 @@ fn cut() -> Result<Value> {
             let scale = |x: f64| (x - graph.low) / (graph.high - graph.low);
             for r in 0..5 {
                 let seed = 2026121702 + 10000 * g + 100 * i + r;
-                let v = optimization::cut(graph.n, &graph.edges, seed as u64, 4096)?;
+                // The hardware shots are raw, so compare raw samples.
+                let v = optimization::cut(graph.n, &graph.edges, seed as u64, 4096, false)?;
                 let score = v["best"].as_f64().unwrap();
                 scores.push(score);
                 local += scale(score);

@@ -4,10 +4,11 @@ What changed, newest first. Dates are those of the merge.
 
 [README](README.md) · [Documentation](docs/README.md) · [Contributing](CONTRIBUTING.md)
 
-## Unreleased
+## 0.3.3
 
 ### 2026-12-24
 
+- MaxCut improves every sampled cut by flipping single vertices. Set `"refine": false` in a request to get the raw samples ([#15](https://github.com/Porismo/Faqe/pull/15)).
 - The project is available under the [MIT License](LICENSE).
 - The project now lives at [github.com/Porismo/Faqe](https://github.com/Porismo/Faqe). GitHub redirects the old address.
 - The README, the documentation and this changelog follow the structure shared by every Porismo project.

@@ -51,7 +51,7 @@ pub fn example(task: &str) -> Result<Value> {
 macro_rules! defaults {
     ($($name:ident:$ty:ty=$v:expr),*) => { $(fn $name()->$ty{$v})* };
 }
-defaults!(cut_shots:usize=4096,pack_shots:usize=1000,spin_size:usize=32,bond:f64=1.1,family:String="custom".into(),shots:usize=100,cells:usize=65536,walk_bits:u32=6,degree:usize=2,simon_shots:usize=32,phase_bits:u32=5,pool_shots:usize=16);
+defaults!(cut_shots:usize=4096,refine:bool=true,pack_shots:usize=1000,spin_size:usize=32,bond:f64=1.1,family:String="custom".into(),shots:usize=100,cells:usize=65536,walk_bits:u32=6,degree:usize=2,simon_shots:usize=32,phase_bits:u32=5,pool_shots:usize=16);
 
 #[derive(Deserialize)]
 #[serde(tag = "task", rename_all = "snake_case", deny_unknown_fields)]
@@ -64,6 +64,8 @@ enum Request {
         shots: usize,
         #[serde(default)]
         seed: u64,
+        #[serde(default = "refine")]
+        refine: bool,
     },
     IndependentSet {
         n: usize,
@@ -147,7 +149,8 @@ pub fn solve(input: Value) -> Result<Value> {
             edges,
             shots,
             seed,
-        } => optimization::cut(n, &edges, seed, checked(shots)?)?,
+            refine,
+        } => optimization::cut(n, &edges, seed, checked(shots)?, refine)?,
         Request::IndependentSet { n, edges, seed } => optimization::independent(n, &edges, seed)?,
         Request::Knapsack {
             values,

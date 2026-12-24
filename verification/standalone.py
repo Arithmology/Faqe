@@ -17,10 +17,14 @@ from concurrent.futures import ThreadPoolExecutor
 from importlib.metadata import version
 from pathlib import Path
 
+import numpy as np
+
 import faqe
 from faqe.benchmarks import TASKS
 from faqe.circuits.exact import sample
 from faqe.datasets import fetch, lattice
+from faqe.native import executable
+from faqe.optimization import cuts
 
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = ROOT / "target/release/faqe"
@@ -209,6 +213,34 @@ def measure(task, pairs):
     )
 
 
+def search(req):
+    """Best cut after the local search in the 0.2.4 engine, which its API never exposed."""
+    n, shots = req["n"], req["shots"]
+    lines = [f"{n} {len(req['edges'])}"]
+    lines += [f"{u} {v} {w}" for u, v, w in req["edges"]]
+    lines += [f"parity {req['seed']} {shots} 1"]
+    out = subprocess.run(
+        [executable("baseline")],
+        input="\n".join(lines).encode(),
+        stdout=subprocess.PIPE,
+        check=True,
+    ).stdout
+    size = (shots + 63) // 64 * n * 8
+    x = []
+    for _ in range(2):
+        # A timing line precedes the raw samples and again their refined copies.
+        out = out.split(b"\n", 1)[1]
+        words = np.frombuffer(out[:size], np.uint8).reshape(-1, n, 8)
+        bits = np.unpackbits(words, bitorder="little", axis=2).transpose(0, 2, 1)
+        x.append(bits.reshape(-1, n)[:shots])
+        out = out[size:]
+    x = np.concatenate(x)
+    scores = cuts(x, req["edges"])
+    # The first maximum, so a raw sample wins a tie.
+    i = int(scores.argmax())
+    return dict(best=float(scores[i]), answer=x[i].tolist())
+
+
 def audit():
     from mcp import ClientSession, StdioServerParameters
     from mcp.client.stdio import stdio_client
@@ -303,17 +335,51 @@ def audit():
                 edges = [
                     [i, j] for i in range(n) for j in range(i) if rng.random() < 0.5
                 ]
-                for req in (
-                    dict(
-                        task="maxcut",
-                        n=n,
-                        edges=[[*e, rng.choice([0, 1, -1, 2, -3])] for e in edges],
-                        shots=131,
-                        seed=n,
-                    ),
-                    dict(task="independent_set", n=n, edges=edges, seed=n),
-                ):
-                    check(faqe.solve(req), solve(req))
+                req = dict(
+                    task="maxcut",
+                    n=n,
+                    edges=[[*e, rng.choice([0, 1, -1, 2, -3])] for e in edges],
+                    shots=131,
+                    seed=n,
+                )
+                check(faqe.solve(req), solve(dict(req, refine=False)))
+                check(search(req), solve(req))
+                req = dict(task="independent_set", n=n, edges=edges, seed=n)
+                check(faqe.solve(req), solve(req))
+            # Raw samples of dense signed graphs leave the most to refine.
+            dense = random.Random(8227)
+            for n in (30, 60, 90):
+                edges = [
+                    [i, j, dense.choice([1, -1, 2, -3])]
+                    for i in range(n)
+                    for j in range(i)
+                    if dense.random() < 0.5
+                ]
+                req = dict(task="maxcut", n=n, edges=edges, shots=131, seed=n)
+                raw = solve(dict(req, refine=False))
+                check(faqe.solve(req), raw)
+                check(search(req), solve(req))
+                assert solve(req)["best"] > raw["best"]
+            best = dict(raw=0, refined=0)
+            for g, group in enumerate(["40", "144", "er", "105"]):
+                for i in range(10):
+                    path = ROOT / f"src/faqe/data/maxcut/{group}-{i}.json.gz"
+                    graph = json.loads(gzip.decompress(path.read_bytes()))
+                    for r in range(5):
+                        # The benchmark's seeds and shots.
+                        req = dict(
+                            task="maxcut",
+                            n=graph["n"],
+                            edges=graph["edges"],
+                            shots=4096,
+                            seed=2026121702 + 10000 * g + 100 * i + r,
+                        )
+                        out = solve(req)
+                        check(search(req), out)
+                        raw = solve(dict(req, refine=False))
+                        for name, v in dict(raw=raw, refined=out).items():
+                            best[name] += v["best"] >= graph["high"] - 1e-9
+            print("maxcut runs at the published maximum, of 200:", best, flush=True)
             for family in ["clique", "cycle", "pairs"]:
                 for n in (4, 8, 12, 128):
                     req = dict(task="rcs", family=family, n=n, shots=20, seed=10)

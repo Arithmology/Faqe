@@ -10,16 +10,8 @@ fn row(bits: &[u64], n: usize, k: usize) -> impl Iterator<Item = u8> + '_ {
         .iter()
         .map(move |v| (v >> (k % 64) & 1) as u8)
 }
-pub fn cut(n: usize, edges: &[Edge], seed: u64, shots: usize) -> Result<Value> {
-    ensure!(
-        (1..=4096).contains(&n)
-            && edges.len() <= 100000
-            && edges
-                .iter()
-                .all(|&(i, j, w)| i < n && j < n && i != j && w.abs() <= 1e100),
-        "invalid graph"
-    );
-    let bits = engine::proposals(n, edges, seed, shots, false);
+// Score every candidate and keep the first of the best.
+fn largest(bits: &[u64], n: usize, edges: &[Edge], shots: usize) -> (f64, usize) {
     let mut best = f64::NEG_INFINITY;
     let mut index = 0;
     for (b, words) in bits.chunks_exact(n).enumerate() {
@@ -39,7 +31,30 @@ pub fn cut(n: usize, edges: &[Edge], seed: u64, shots: usize) -> Result<Value> {
             }
         }
     }
-    Ok(json!({"best":best,"answer":row(&bits,n,index).collect::<Vec<_>>()}))
+    (best, index)
+}
+pub fn cut(n: usize, edges: &[Edge], seed: u64, shots: usize, refine: bool) -> Result<Value> {
+    ensure!(
+        (1..=4096).contains(&n)
+            && edges.len() <= 100000
+            && edges
+                .iter()
+                .all(|&(i, j, w)| i < n && j < n && i != j && w.abs() <= 1e100),
+        "invalid graph"
+    );
+    let mut bits = engine::proposals(n, edges, seed, shots, false);
+    let (mut best, index) = largest(&bits, n, edges, shots);
+    let mut answer = row(&bits, n, index).collect::<Vec<_>>();
+    if refine {
+        engine::refine(n, edges, shots, &mut bits);
+        let (score, index) = largest(&bits, n, edges, shots);
+        // Keep the raw answer unless refinement found a strictly larger cut.
+        if score > best {
+            best = score;
+            answer = row(&bits, n, index).collect();
+        }
+    }
+    Ok(json!({"best":best,"answer":answer}))
 }
 pub fn independent(n: usize, edges: &[(usize, usize)], seed: u64) -> Result<Value> {
     ensure!(

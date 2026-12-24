@@ -139,6 +139,11 @@
             "minimum": 0,
             "title": "Seed",
             "type": "integer"
+          },
+          "refine": {
+            "default": true,
+            "title": "Refine",
+            "type": "boolean"
           }
         },
         "required": [

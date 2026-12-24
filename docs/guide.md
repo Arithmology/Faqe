@@ -17,7 +17,7 @@ Install a binary, solve your own input, read a benchmark and use the library or 
 
 ## Install a prebuilt binary
 
-Open a successful `main` run of [Verify FAQE](https://github.com/Porismo/Faqe/actions/workflows/test.yml), which needs a GitHub sign-in to download from. Take `faqe-0.3.2-macos-15` for Apple silicon or `faqe-0.3.2-ubuntu-latest` for Linux on x86-64. Extract the ZIP and run these commands from the extracted directory.
+Open a successful `main` run of [Verify FAQE](https://github.com/Porismo/Faqe/actions/workflows/test.yml), which needs a GitHub sign-in to download from. Take `faqe-0.3.3-macos-15` for Apple silicon or `faqe-0.3.3-ubuntu-latest` for Linux on x86-64. Extract the ZIP and run these commands from the extracted directory.
 
 ```sh
 mkdir -p "$HOME/.local/bin"
@@ -53,6 +53,8 @@ The middle vertex is on one side and both ends are on the other. Both edges cros
 | `simon` | An estimate of the period |
 | `amplitude_estimation` | An estimate with its probability distribution |
 | `group_testing` | The detected items and whether the search was complete |
+
+MaxCut improves every sampled cut by flipping single vertices. Set `"refine": false` in the request to get raw samples, which is what the hardware benchmark compares.
 
 The [algorithm pages](algorithms/) state the guarantee of each solver and the evidence for it.
 
