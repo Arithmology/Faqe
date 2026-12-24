@@ -3,6 +3,7 @@ use crate::lattice::engine;
 use anyhow::{ensure, Result};
 use serde_json::{json, Value};
 use std::collections::HashSet;
+pub(crate) mod exact;
 pub type Edge = (usize, usize, f64);
 
 fn row(bits: &[u64], n: usize, k: usize) -> impl Iterator<Item = u8> + '_ {
@@ -33,6 +34,10 @@ fn largest(bits: &[u64], n: usize, edges: &[Edge], shots: usize) -> (f64, usize)
     }
     (best, index)
 }
+pub(crate) fn weight(edges: &[Edge], x: &[u8]) -> f64 {
+    let crossing = edges.iter().filter(|e| x[e.0] != x[e.1]);
+    crossing.fold(0., |sum, e| sum + e.2)
+}
 pub fn cut(n: usize, edges: &[Edge], seed: u64, shots: usize, refine: bool) -> Result<Value> {
     ensure!(
         (1..=4096).contains(&n)
@@ -43,18 +48,19 @@ pub fn cut(n: usize, edges: &[Edge], seed: u64, shots: usize, refine: bool) -> R
         "invalid graph"
     );
     let mut bits = engine::proposals(n, edges, seed, shots, false);
-    let (mut best, index) = largest(&bits, n, edges, shots);
+    let (raw, index) = largest(&bits, n, edges, shots);
     let mut answer = row(&bits, n, index).collect::<Vec<_>>();
+    let mut proof = None;
     if refine {
         engine::refine(n, edges, shots, &mut bits);
         let (score, index) = largest(&bits, n, edges, shots);
         // Keep the raw answer unless refinement found a strictly larger cut.
-        if score > best {
-            best = score;
+        if score > raw {
             answer = row(&bits, n, index).collect();
         }
+        proof = exact::prove(n, edges, &mut answer).map(|order| json!({"elimination_order":order}));
     }
-    Ok(json!({"best":best,"answer":answer}))
+    Ok(json!({"best":weight(edges, &answer),"answer":answer,"proof":proof}))
 }
 pub fn independent(n: usize, edges: &[(usize, usize)], seed: u64) -> Result<Value> {
     ensure!(

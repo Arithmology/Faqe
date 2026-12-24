@@ -14,14 +14,14 @@ Find a cut in a three-vertex path with edge weights 1 and 2.
 
 ```console
 $ echo '{"task":"maxcut","n":3,"edges":[[0,1,1],[1,2,2]],"seed":7}' | faqe solve
-{"answer":[1,0,1],"best":3.0,"mode":"solve","task":"maxcut"}
+{"answer":[1,0,1],"best":3.0,"mode":"solve","proof":{"elimination_order":[0,1,2]},"task":"maxcut"}
 ```
 
-The middle vertex is on one side and both endpoints are on the other. Both edges cross the cut, so their weights add up to 3.
+The middle vertex is on one side and both endpoints are on the other. Both edges cross the cut, so their weights add up to 3. The proof shows that no cut weighs more, and [anyone can check it](#check-a-maxcut-proof) without FAQE.
 
 ## Status
 
-FAQE **0.3.3** is pre-1.0 and actively maintained by [Mikko Kotila](https://github.com/mikkokotila) at [Arithmology](https://github.com/Arithmology). [Continuous integration](https://github.com/Arithmology/Faqe/actions/workflows/test.yml) tests macOS 15 on Apple Silicon and Ubuntu Linux on x86-64. See the [changelog by commit](https://github.com/Arithmology/Faqe/commits/main/) and [release verification procedure](docs/STANDALONE.md).
+FAQE **0.3.4** is pre-1.0 and actively maintained by [Mikko Kotila](https://github.com/mikkokotila) at [Arithmology](https://github.com/Arithmology). [Continuous integration](https://github.com/Arithmology/Faqe/actions/workflows/test.yml) tests macOS 15 on Apple Silicon and Ubuntu Linux on x86-64. See the [changelog by commit](https://github.com/Arithmology/Faqe/commits/main/) and [release verification procedure](docs/STANDALONE.md).
 
 ## Install
 
@@ -29,7 +29,7 @@ Both options require access to this private repository.
 
 ### Prebuilt binaries
 
-Open a successful `main` run of [Verify FAQE](https://github.com/Arithmology/Faqe/actions/workflows/test.yml). Download `faqe-0.3.3-macos-15` for Apple Silicon or `faqe-0.3.3-ubuntu-latest` for Linux x86-64. Extract the ZIP and run these commands from the extracted directory.
+Open a successful `main` run of [Verify FAQE](https://github.com/Arithmology/Faqe/actions/workflows/test.yml). Download `faqe-0.3.4-macos-15` for Apple Silicon or `faqe-0.3.4-ubuntu-latest` for Linux x86-64. Extract the ZIP and run these commands from the extracted directory.
 
 ```sh
 mkdir -p "$HOME/.local/bin"
@@ -61,7 +61,8 @@ This runs a built-in four-vertex problem offline. Look for `"best":6.0` in the J
 
 | Task names | Result |
 | --- | --- |
-| `maxcut`, `independent_set`, `knapsack` | A heuristic solution and its score. Optimality is not guaranteed. |
+| `maxcut` | A cut and its weight, with a proof that no cut weighs more when the graph is within reach. |
+| `independent_set`, `knapsack` | A heuristic solution and its score. Optimality is not guaranteed. |
 | `spin` | Magnetization over time after an Ising quench. |
 | `nitrogen` | Selected configuration interaction energy of N₂ in hartree. |
 | `rcs` | Counts from a clipped random-circuit distribution, with bit zero on the right. |
@@ -70,7 +71,20 @@ This runs a built-in four-vertex problem offline. Look for `"best":6.0` in the J
 
 Run `faqe catalog` for the JSON schema and a request for each task. Save one request as `request.json` and pass it to `faqe solve < request.json`. See the [request schema](rust/catalog.json) for field names and defaults and the [algorithm documentation](docs/algorithms) for guarantees and verification.
 
-MaxCut improves every sampled cut by flipping single vertices. Set `"refine": false` in the request to get raw samples, which is what the hardware benchmark compares.
+MaxCut improves every sampled cut by flipping single vertices, then searches for the largest cut exactly. Set `"refine": false` in the request to get raw samples, which is what the hardware benchmark compares.
+
+### Check a MaxCut proof
+
+The proof is an order for removing the vertices one at a time. Repeating the removal in that order gives the exact weight of the largest cut, so nobody has to trust the search that found the answer. The [checker](verification/proof.py) needs only Python and runs no FAQE code.
+
+```sh
+faqe solve < request.json > answer.json
+python verification/proof.py request.json answer.json
+```
+
+It prints `Proven. No cut weighs more than 3.0.` for the example above. If anything is wrong, it says what and exits with an error.
+
+`proof` is null when the exact search would take too much time or memory, and with `"refine": false`. A larger cut may then exist. In our tests every random graph with three edges per vertex got a proof up to 100 vertices, as did every one with about nine edges per vertex up to 40. Larger graphs get one if they are sparse enough, such as a path or a narrow grid.
 
 ### Benchmarks
 

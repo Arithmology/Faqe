@@ -245,6 +245,7 @@ def audit():
     from mcp import ClientSession, StdioServerParameters
     from mcp.client.stdio import stdio_client
     from performance import capture
+    from proof import check as prove
 
     from faqe import chemistry
 
@@ -311,6 +312,13 @@ def audit():
             assert not result["isError"], result
             return result["structuredContent"]
 
+        def refined(req, out):
+            """Without a proof the refined samples decide. A proof may only improve them."""
+            old = search(req)
+            if out["proof"] is None or old["best"] >= out["best"] - 1e-9:
+                check(old, out)
+            return old
+
         try:
             import inspect
 
@@ -342,8 +350,12 @@ def audit():
                     shots=131,
                     seed=n,
                 )
-                check(faqe.solve(req), solve(dict(req, refine=False)))
-                check(search(req), solve(req))
+                raw = solve(dict(req, refine=False))
+                check(faqe.solve(req), raw)
+                assert raw["proof"] is None
+                out = solve(req)
+                prove(req, out)
+                refined(req, out)
                 req = dict(task="independent_set", n=n, edges=edges, seed=n)
                 check(faqe.solve(req), solve(req))
             # Raw samples of dense signed graphs leave the most to refine.
@@ -358,9 +370,12 @@ def audit():
                 req = dict(task="maxcut", n=n, edges=edges, shots=131, seed=n)
                 raw = solve(dict(req, refine=False))
                 check(faqe.solve(req), raw)
-                check(search(req), solve(req))
-                assert solve(req)["best"] > raw["best"]
-            best = dict(raw=0, refined=0)
+                out = solve(req)
+                refined(req, out)
+                assert out["best"] > raw["best"]
+                # The smallest of these graphs is within reach of a proof.
+                assert (out["proof"] is None) == (n > 30)
+            best = dict(raw=0, refined=0, proven=0)
             for g, group in enumerate(["40", "144", "er", "105"]):
                 for i in range(10):
                     path = ROOT / f"src/faqe/data/maxcut/{group}-{i}.json.gz"
@@ -375,11 +390,17 @@ def audit():
                             seed=2026121702 + 10000 * g + 100 * i + r,
                         )
                         out = solve(req)
-                        check(search(req), out)
+                        # All runs share the graph's proof, so check it once.
+                        if r == 0:
+                            proof = out["proof"]
+                            check(prove(req, out), graph["high"], 1e-9)
+                        assert out["proof"] == proof
+                        old = refined(req, out)
                         raw = solve(dict(req, refine=False))
-                        for name, v in dict(raw=raw, refined=out).items():
+                        for name, v in dict(raw=raw, refined=old, proven=out).items():
                             best[name] += v["best"] >= graph["high"] - 1e-9
             print("maxcut runs at the published maximum, of 200:", best, flush=True)
+            assert best["proven"] == 200
             for family in ["clique", "cycle", "pairs"]:
                 for n in (4, 8, 12, 128):
                     req = dict(task="rcs", family=family, n=n, shots=20, seed=10)
