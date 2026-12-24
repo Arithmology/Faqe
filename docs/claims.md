@@ -4,7 +4,7 @@ What FAQE says about 152 results from quantum hardware.
 
 [README](../README.md) · [Documentation](README.md) · [Guide](guide.md) · [Reference](reference.md)
 
-24 December 2026 · FAQE 0.3.6 · Results from [QOBLIB](https://github.com/ZIB-AOPT/QOBLIB/tree/55384509a610f040bea517a6c16079ce5c4edf0d/07-independentset), the Quantum Optimization Benchmarking Library, and from a [study](https://arxiv.org/abs/2511.22967) of two neutral-atom machines
+24 December 2026 · FAQE 0.3.7 · Results from [QOBLIB](https://github.com/ZIB-AOPT/QOBLIB/tree/55384509a610f040bea517a6c16079ce5c4edf0d/07-independentset), the Quantum Optimization Benchmarking Library, and from a [study](https://arxiv.org/abs/2511.22967) of two neutral-atom machines
 
 ## Result
 
