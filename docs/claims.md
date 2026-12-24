@@ -4,7 +4,7 @@ What FAQE says about 152 results from quantum hardware.
 
 [README](../README.md) · [Documentation](README.md) · [Guide](guide.md) · [Reference](reference.md)
 
-24 December 2026 · FAQE 0.3.7 · Results from [QOBLIB](https://github.com/ZIB-AOPT/QOBLIB/tree/55384509a610f040bea517a6c16079ce5c4edf0d/07-independentset), the Quantum Optimization Benchmarking Library, and from a [study](https://arxiv.org/abs/2511.22967) of two neutral-atom machines
+24 December 2026 · FAQE 0.3.8 · Results from [QOBLIB](https://github.com/ZIB-AOPT/QOBLIB/tree/55384509a610f040bea517a6c16079ce5c4edf0d/07-independentset), the Quantum Optimization Benchmarking Library, and from a [study](https://arxiv.org/abs/2511.22967) of two neutral-atom machines
 
 ## Result
 
@@ -55,7 +55,7 @@ QOBLIB collects answers to fixed problems from anyone who submits them. The last
 | keller4 | 171 | 5,100 | 11 | 8 | 11 |
 | mammalia-kangaroo-interactions | 17 | 91 | 4 | 4, 4 | 4 |
 | MANN-a9 | 45 | 918 | 3 | 3, 3 | 3, 3 |
-| R_1000_005_1 | 1,000 | 24,670 | at least 109 | – | 100 |
+| R_1000_005_1 | 1,000 | 24,670 | at least 115 | – | 100 |
 | R_500_005_1 | 500 | 6,256 | at least 90 | – | 82 |
 | sloane_1dc_128 | 128 | 1,471 | 16 | 16, 16, 15, 14 | 16, 12 |
 | sloane_1dc_64 | 64 | 543 | 10 | 10, 10, 10 | 10, 8 |

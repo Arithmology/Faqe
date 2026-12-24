@@ -68,3 +68,65 @@ pub(crate) fn clique<'a>(
     }
     size
 }
+
+/// A neighbor and the number of the edge that leads to it.
+pub(crate) type Link = (u32, u32);
+
+/// A set that may hold edges, as the weighted search keeps it. For every vertex v, score[v]
+/// adds up the weights of its edges into the set. The first `count` entries of `list` are the
+/// edges with both ends in the set, each once, and edge list[i] has place i.
+pub(crate) struct Tally<'a> {
+    pub(crate) inside: &'a mut [u8],
+    pub(crate) score: &'a mut [u64],
+    pub(crate) list: &'a mut [u32],
+    pub(crate) place: &'a mut [u32],
+    pub(crate) count: usize,
+}
+
+impl Tally<'_> {
+    // Put v into the set if it is out and take it out if it is in. `near` lists its neighbors.
+    // Then `seen` gets every neighbor, its new score and whether it is in the set.
+    pub(crate) fn toggle(
+        &mut self,
+        v: usize,
+        near: &[Link],
+        weights: &[u64],
+        mut seen: impl FnMut(usize, u64, bool),
+    ) {
+        let enter = self.inside[v] == 0;
+        self.inside[v] = u8::from(enter);
+        for &(u, e) in near {
+            let (u, e) = (u as usize, e as usize);
+            if enter {
+                self.score[u] += weights[e];
+            } else {
+                self.score[u] -= weights[e];
+            }
+            if self.inside[u] == 1 {
+                if enter {
+                    self.list[self.count] = e as u32;
+                    self.place[e] = self.count as u32;
+                    self.count += 1;
+                } else {
+                    // The last edge of the list takes the place of this one.
+                    self.count -= 1;
+                    let last = self.list[self.count];
+                    let at = self.place[e];
+                    self.list[at as usize] = last;
+                    self.place[last as usize] = at;
+                }
+            }
+            seen(u, self.score[u], self.inside[u] == 1);
+        }
+    }
+
+    // Make every edge in the set one heavier. ends[e] names the two vertices of edge e.
+    pub(crate) fn heavier(&mut self, ends: &[(u32, u32)], weights: &mut [u64]) {
+        for &e in &self.list[..self.count] {
+            let (a, b) = ends[e as usize];
+            weights[e as usize] += 1;
+            self.score[a as usize] += 1;
+            self.score[b as usize] += 1;
+        }
+    }
+}
