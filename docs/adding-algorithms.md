@@ -1,6 +1,10 @@
-# Adding an algorithm to FAQE
+# FAQE adding algorithms
 
-This is the engineering standard for every new FAQE algorithm. Ship all three deliverables under the same name as the public task. Keep the existing benchmark protocol as an independent release requirement. See [the original methods](METHODS.md) and [the discovery audit](DISCOVERY.md#optimization-audit).
+The standard every solver meets, and the files a new one brings.
+
+[README](../README.md) · [Documentation](README.md) · [Guide](guide.md) · [Reference](reference.md)
+
+This is the engineering standard for every new FAQE algorithm. Ship all three deliverables under the same name as the public task. Keep the existing benchmark protocol as an independent release requirement. See [the original methods](methods.md) and [the discovery audit](discovery.md#optimization-audit).
 
 ## Required deliverables
 
@@ -10,7 +14,7 @@ This is the engineering standard for every new FAQE algorithm. Ship all three de
 
 See the [lattice repair](algorithms/independent_set.md) and [MaxCut](algorithms/maxcut.md) contracts. The [inventory check](../tests/test_contracts.py) covers every registered task. There are no legacy exceptions. Use the [Rust API](../rust/lib.rs) for in-process kernels. Keep JSON conversions separate from the allocation-free mathematics. CI builds the standalone executable and runs the oracles. A separate Linux job runs every proof file and rejects zero harnesses. Reviewers check that the mathematical claim, production dispatch and independent evidence agree.
 
-Run locally from the checkout with the frozen Python verifier and its test extras. [Kani](https://model-checking.github.io/kani/install-guide.html) is needed only for verification. See the [nine-task replay](MIGRATION.md) for a paired release audit. The proofs concern Rust code under the modeled bounds. They do not certify generated machine code.
+Run locally from the checkout with the frozen Python verifier and its test extras. [Kani](https://model-checking.github.io/kani/install-guide.html) is needed only for verification. See the [nine-task replay](migration.md) for a paired release audit. The proofs concern Rust code under the modeled bounds. They do not certify generated machine code.
 
 ```sh
 python -m pytest -q tests/test_contracts.py
@@ -45,5 +49,5 @@ A faster simulator can still lose to a simple classical method. Record that comp
 
 1. Register a validated request in [the Rust API](../rust/lib.rs), update [the schema and offline example](../rust/catalog.json) and expose the same task through the CLI and MCP server.
 2. Add a comparison to [the benchmark runner](../rust/benchmark.rs) with the input manifest, device, units, metric, scope and evidence level. Keep hardware observations and control answers separate from the solver.
-3. Extend the [paired audit](../verification/standalone.py) with a frozen independent reference, invalid inputs, numerical tolerances and performance and memory checks. Keep raw samples. See [the standalone release protocol](STANDALONE.md).
+3. Extend the [paired audit](../verification/standalone.py) with a frozen independent reference, invalid inputs, numerical tolerances and performance and memory checks. Keep raw samples. See [the standalone release protocol](standalone.md).
 4. Build both target binaries. Run the independent tests, proofs, offline examples and a real MCP solve. Verify that the program starts and runs without Python on PATH.
