@@ -133,6 +133,31 @@ fn slow_cascade() {
     assert!(out["proof"].is_object());
 }
 
+#[test]
+fn published_cuts() {
+    // Cuts found on IBM hardware, on graphs that are out of reach for a proof.
+    let file: Value = serde_json::from_str(include_str!("reference/cuts.json")).unwrap();
+    for graph in file["graphs"].as_array().unwrap() {
+        let weighted = |e: &Value| json!([e[0], e[1], 1]);
+        let edges: Vec<_> = graph["edges"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(weighted)
+            .collect();
+        for seed in 0..4 {
+            let req = json!({"task":"maxcut","n":graph["n"],"edges":edges,"shots":64,"seed":seed});
+            let out = solve(req).unwrap();
+            assert!(
+                out["best"].as_f64() >= graph["cut"].as_f64(),
+                "{} {seed}",
+                graph["n"]
+            );
+            assert!(out["proof"].is_null());
+        }
+    }
+}
+
 fn numbers(mut state: u64) -> impl FnMut(usize) -> usize {
     move |k| {
         state = state.wrapping_mul(6364136223846793005).wrapping_add(1);

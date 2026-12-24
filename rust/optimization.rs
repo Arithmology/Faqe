@@ -3,6 +3,7 @@ use crate::lattice::engine;
 use anyhow::{ensure, Result};
 use serde_json::{json, Value};
 use std::collections::HashSet;
+mod anneal;
 mod cliques;
 pub(crate) mod exact;
 mod prices;
@@ -61,6 +62,9 @@ pub fn cut(n: usize, edges: &[Edge], seed: u64, shots: usize, refine: bool) -> R
             answer = row(&bits, n, index).collect();
         }
         proof = exact::cut(n, edges, &mut answer).map(|order| json!({"elimination_order":order}));
+        if proof.is_none() {
+            anneal::cut(n, edges, seed, &mut answer);
+        }
     }
     Ok(json!({"best":weight(edges, &answer),"answer":answer,"proof":proof}))
 }

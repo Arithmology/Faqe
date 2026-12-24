@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
-//! Bit-parallel MaxCut batches and exact vertex elimination. See docs/algorithms/maxcut.md.
+//! Bit-parallel MaxCut batches, exact vertex elimination and the moves of the annealing. See
+//! docs/algorithms/maxcut.md.
 
 // Bit k is active exactly when k < remaining, including empty and partial batches.
 pub(crate) fn active(remaining: usize) -> u64 {
@@ -78,6 +79,63 @@ pub(crate) fn eliminate(
         best[s] = zero.max(one);
         if one > zero {
             sides[s / 64] |= 1 << (s % 64);
+        }
+    }
+}
+
+/// A neighbor and the weight of the edge to it.
+#[allow(dead_code)]
+pub(crate) type Link = (u32, i64);
+
+// Move a vertex to the other side. gains[u] is what moving u adds to the cut, and stays exact.
+#[allow(dead_code)]
+pub(crate) fn flip(v: usize, near: &[Link], sides: &mut [u8], gains: &mut [i64]) {
+    sides[v] ^= 1;
+    gains[v] = -gains[v];
+    for &(u, w) in near {
+        let u = u as usize;
+        gains[u] += if sides[u] == sides[v] { 2 * w } else { -2 * w };
+    }
+}
+
+// Two connected sets of changed vertices share no edge, so each can be judged alone. Take
+// back every set whose change made the cut smaller. Both cuts end up equal, and at least as
+// large as either was. The list needs one entry per vertex.
+#[allow(dead_code)]
+pub(crate) fn merge<'a>(
+    near: impl Fn(usize) -> &'a [Link],
+    old: &mut [u8],
+    new: &mut [u8],
+    gains: &mut [i64],
+    list: &mut [u32],
+) {
+    for v in 0..old.len() {
+        if old[v] == new[v] {
+            continue;
+        }
+        // Move the set back, one vertex after the other, and add up what that gains.
+        let mut won = gains[v];
+        flip(v, near(v), new, gains);
+        list[0] = v as u32;
+        let (mut next, mut size) = (0, 1);
+        while next < size {
+            for &(u, _) in near(list[next] as usize) {
+                let i = u as usize;
+                if old[i] != new[i] {
+                    won += gains[i];
+                    flip(i, near(i), new, gains);
+                    list[size] = u;
+                    size += 1;
+                }
+            }
+            next += 1;
+        }
+        if won <= 0 {
+            for &u in &list[..size] {
+                let u = u as usize;
+                flip(u, near(u), new, gains);
+                old[u] = new[u];
+            }
         }
     }
 }
