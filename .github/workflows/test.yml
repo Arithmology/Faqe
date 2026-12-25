@@ -1,14 +1,62 @@
+# Every pull request and push to main runs the essential checks, a few minutes on Linux. A run
+# started by hand, or the nightly one from full-suite.yml, runs the full suite: the Kani proofs,
+# the release audit and the paired benchmarks on Linux and macOS. See CONTRIBUTING.md#checks.
 name: Verify FAQE
 on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  # A new push to a pull request replaces its essential run. Other runs all finish.
+  group: verify-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
 jobs:
-  proofs:
+  essential:
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
+    env:
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      VECLIB_MAXIMUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Test the Rust crate and run the standalone examples
+        run: |
+          cargo fmt --all --check
+          cargo test --release --locked
+          cargo build --release --locked
+          mkdir -p "$RUNNER_TEMP/empty"
+          cd "$RUNNER_TEMP/empty"
+          PATH="$PWD" "$GITHUB_WORKSPACE/target/release/faqe" example > examples.json
+      - name: Check out the frozen Python verifier
+        uses: actions/checkout@v5
+        with:
+          ref: d010f2b2434515736edf937c1d6b72874dc4480c
+          path: reference
+          persist-credentials: false
+      - run: python -m pip install './reference[agent,test]'
+      - run: ruff check tests verification && ruff format --check tests verification
+      # Includes the native tests of every algorithm contract; Kani proves them in the full suite.
+      - run: python -m pytest -q
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/faqe/qoblib
+            ~/.cache/faqe/benchmarking-neutral-atom-qpus
+          key: faqe-claims-${{ hashFiles('verification/claims.json', 'verification/neutral-atoms.json') }}
+      - name: Judge published hardware claims and check every verdict
+        run: python verification/claims.py
+  proofs:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
       - name: Install Kani for verification only
@@ -24,6 +72,7 @@ jobs:
             grep -Eq '^Complete - [1-9][0-9]* successfully verified harnesses, 0 failures,' "$RUNNER_TEMP/proof.log"
           done
   package:
+    if: github.event_name == 'workflow_dispatch'
     strategy:
       fail-fast: false
       matrix:
