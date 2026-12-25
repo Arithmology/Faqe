@@ -1,0 +1,69 @@
+# The safety net behind the essential checks (CONTRIBUTING.md#checks). It starts one full run of
+# Verify FAQE on main a night, so a quiet stretch cannot hide a defect for days. While full runs
+# on main fail, one issue stays open; a full run that passes closes it.
+name: Full suite
+on:
+  schedule:
+    # Off the top of the hour, when GitHub's scheduler is busiest.
+    - cron: "41 2 * * *"
+  workflow_run:
+    workflows: [Verify FAQE]
+    types: [completed]
+    branches: [main]
+permissions: {}
+concurrency:
+  group: full-suite-${{ github.event_name }}
+  cancel-in-progress: false
+jobs:
+  nightly:
+    name: Start the nightly full run
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      actions: write
+    steps:
+      # A dispatched run is the only run a token of this workflow can start.
+      - run: gh workflow run test.yml --repo "$GITHUB_REPOSITORY" --ref main
+        env:
+          GH_TOKEN: ${{ github.token }}
+  report:
+    name: Report the full run
+    if: >-
+      github.event_name == 'workflow_run'
+      && github.event.workflow_run.event == 'workflow_dispatch'
+      && github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      issues: write
+    steps:
+      - name: Open, extend or close the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+        run: |
+          title="fix: the full test suite fails on main"
+          issue=$(gh issue list --repo "$REPO" --state open --limit 200 --json number,title \
+            --jq "map(select(.title == \"$title\")) | .[0].number // empty")
+          if [ "$CONCLUSION" = success ]; then
+            if [ -n "$issue" ]; then
+              gh issue close "$issue" --repo "$REPO" --comment "The full run $RUN_URL passed on $SHA."
+            fi
+            exit 0
+          fi
+          # A job that runs out of time ends the run cancelled, like a run stopped by hand, so a
+          # cancelled run counts as failed too.
+          failed=$(gh run view "$RUN_ID" --repo "$REPO" --json jobs \
+            --jq '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped") | "- \(.name): \(.conclusion)"')
+          body=$(printf 'The full run %s on %s ended %s.\n\n%s\n' "$RUN_URL" "$SHA" "$CONCLUSION" "$failed")
+          if [ -n "$issue" ]; then
+            gh issue comment "$issue" --repo "$REPO" --body "$body"
+          else
+            gh issue create --repo "$REPO" --title "$title" --body "$body"
+          fi

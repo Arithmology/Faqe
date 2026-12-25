@@ -19,8 +19,12 @@ Merging needs an approval from someone other than the last person to push.
 
 ## Checks
 
+Every pull request and push to `main` runs the essential checks on Linux in a few minutes. They cover formatting, the Rust tests, the Python tests with the native test of every algorithm contract, and the verdict on every published hardware claim. The quickest of them locally is:
+
 ```sh
 cargo test --release --locked
 ```
+
+The full suite runs every night on `main`. It adds the Kani proofs, the release audit and the paired benchmarks on Linux and macOS. Start one by hand with `gh workflow run test.yml --ref main`. While full runs on `main` fail, an issue titled "fix: the full test suite fails on main" stays open, and the next full run that passes closes it. Releases are built from a full run.
 
 A change to a solver also needs the [release audit](docs/standalone.md), which can take tens of minutes.
