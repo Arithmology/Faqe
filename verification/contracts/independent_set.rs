@@ -213,38 +213,184 @@ fn links(edges: u8) -> ([[Link; 3]; 4], [usize; 4]) {
     (near, len)
 }
 
-// Every score adds up the weights of the vertex's edges into the set, and the list holds each
-// edge with both ends in the set once, at its place.
-fn check_tally(edges: u8, weights: &[u64], tally: &Tally) {
-    let mut expected = [0u64; 4];
-    let mut count = 0;
+// The score of each vertex: the weights of its edges into the set.
+fn scores(edges: u8, weights: &[u64], inside: &[u8]) -> [u64; 4] {
+    let mut score = [0; 4];
     for (e, &(a, b)) in PAIRS.iter().enumerate() {
         let (a, b) = (a as usize, b as usize);
         if edges >> e & 1 == 1 {
-            expected[a] += weights[e] * u64::from(tally.inside[b]);
-            expected[b] += weights[e] * u64::from(tally.inside[a]);
-            count += usize::from(tally.inside[a] + tally.inside[b] == 2);
+            if inside[b] == 1 {
+                score[a] += weights[e];
+            }
+            if inside[a] == 1 {
+                score[b] += weights[e];
+            }
         }
     }
+    score
+}
+
+// The edges with both ends in the set, as bits.
+fn in_set(edges: u8, inside: &[u8]) -> u8 {
+    let mut mask = 0;
+    for (e, &(a, b)) in PAIRS.iter().enumerate() {
+        if edges >> e & 1 == 1 && inside[a as usize] == 1 && inside[b as usize] == 1 {
+            mask |= 1 << e;
+        }
+    }
+    mask
+}
+
+// Whether the first `count` places of `list` hold the edges with both ends in the set, each once.
+fn lists_set(edges: u8, inside: &[u8], list: &[u32], count: usize) -> bool {
+    let mask = in_set(edges, inside);
+    let mut seen = 0u8;
+    for &e in &list[..count] {
+        if e >= 6 || mask >> e & 1 == 0 || seen >> e & 1 == 1 {
+            return false;
+        }
+        seen |= 1 << e;
+    }
+    seen == mask
+}
+
+// Every vertex is in or out, every score adds up the weights of the vertex's edges into the set,
+// and the list holds each edge with both ends in the set once, at its place.
+fn check_tally(edges: u8, weights: &[u64], tally: &Tally) {
+    let expected = scores(edges, weights, &tally.inside[..]);
     // One vertex at a time: comparing whole slices would make Kani unwind memcmp byte by byte.
     for v in 0..4 {
-        assert!(tally.score[v] == expected[v]);
+        assert!(tally.inside[v] <= 1 && tally.score[v] == expected[v]);
     }
-    assert!(tally.count == count);
+    assert!(lists_set(
+        edges,
+        &tally.inside[..],
+        &tally.list[..],
+        tally.count
+    ));
     for i in 0..tally.count {
-        let e = tally.list[i] as usize;
-        let (a, b) = PAIRS[e];
-        assert!(edges >> e & 1 == 1);
-        assert!(tally.inside[a as usize] == 1 && tally.inside[b as usize] == 1);
-        assert!(tally.place[e] as usize == i);
+        assert!(tally.place[tally.list[i] as usize] as usize == i);
     }
 }
 
-// From the empty set, each move puts a vertex in or out, or makes the edges in the set heavier.
-// A vertex that moves tells of each neighbor once, with its new score and whether it is in the
-// set.
-fn tally_moves(edges: u8, mut weights: [u64; 6], moves: [u8; 4]) {
+// One move: a vertex goes in or out, or the edges in the set get one heavier. A vertex that moves
+// tells of each neighbor once, with its new score and whether it is in the set, and exactly the
+// edges in the set get heavier. Afterwards the tally is as `check_tally` says.
+fn one_move(edges: u8, weights: &mut [u64; 6], tally: &mut Tally, step: u8) {
     let (near, len) = links(edges);
+    if step < 4 {
+        let v = step as usize;
+        let mut heard = [None; 4];
+        tally.toggle(v, &near[v][..len[v]], &weights[..], |u, s, joined| {
+            assert!(heard[u].is_none());
+            heard[u] = Some((s, joined));
+        });
+        for u in 0..4 {
+            let neighbor = near[v][..len[v]].iter().any(|l| l.0 as usize == u);
+            let now = Some((tally.score[u], tally.inside[u] == 1));
+            assert!(heard[u] == if neighbor { now } else { None });
+        }
+    } else {
+        let before = *weights;
+        tally.heavier(&PAIRS, &mut weights[..]);
+        for (e, &(a, b)) in PAIRS.iter().enumerate() {
+            let both = tally.inside[a as usize] + tally.inside[b as usize] == 2;
+            assert!(weights[e] == before[e] + u64::from(edges >> e & 1 == 1 && both));
+        }
+    }
+    check_tally(edges, &weights[..], tally);
+}
+
+// One move from a tally that is as `check_tally` says: the first `count` places of `list` hold
+// the edges in the set in any order, and the other places of `list` and `place` hold anything.
+// The tally is as `check_tally` says again afterwards, and a set without edges starts so, so it
+// stays so for any number of moves.
+fn tally_step(
+    edges: u8,
+    mut inside: [u8; 4],
+    mut weights: [u64; 6],
+    mut list: [u32; 6],
+    mut place: [u32; 6],
+    count: usize,
+    step: u8,
+) {
+    for i in 0..count {
+        place[list[i] as usize] = i as u32;
+    }
+    let mut score = scores(edges, &weights, &inside);
+    let mut tally = Tally {
+        inside: &mut inside,
+        score: &mut score,
+        list: &mut list,
+        place: &mut place,
+        count,
+    };
+    one_move(edges, &mut weights, &mut tally, step);
+}
+
+// Any graph on four vertices, any set, any weights below 2³², any order of the edges in the set,
+// anything in the other places and any move.
+#[cfg(kani)]
+#[kani::proof]
+#[kani::unwind(7)]
+fn weighted_tally() {
+    let edges: u8 = kani::any();
+    let inside: [u8; 4] = kani::any();
+    let weights: [u64; 6] = kani::any();
+    let list: [u32; 6] = kani::any();
+    let place: [u32; 6] = kani::any();
+    let count: usize = kani::any();
+    let step: u8 = kani::any();
+    kani::assume(edges < 64 && step < 5 && inside.iter().all(|&x| x <= 1));
+    kani::assume(weights.iter().all(|&w| w < 1 << 32));
+    kani::assume(count <= 6 && lists_set(edges, &inside, &list, count));
+    tally_step(edges, inside, weights, list, place, count, step);
+}
+
+// Every order of the edges in `mask` after the first `count` places of `list`.
+#[cfg(test)]
+fn orders(mask: u8, list: [u32; 6], count: usize, each: &mut impl FnMut([u32; 6], usize)) {
+    if mask == 0 {
+        return each(list, count);
+    }
+    for e in 0..6 {
+        if mask >> e & 1 == 1 {
+            let mut next = list;
+            next[count] = e;
+            orders(mask & !(1 << e), next, count + 1, each);
+        }
+    }
+}
+
+// The proof's move from every graph, set and order on four vertices, with three sets of weights.
+#[test]
+fn every_tally_step() {
+    let mut steps = 0;
+    for edges in 0..64 {
+        for code in 0..16u8 {
+            let inside = [0, 1, 2, 3].map(|v| code >> v & 1);
+            let mask = in_set(edges, &inside);
+            for weights in [
+                [1; 6],
+                [3, 0, 2, 1, 3, 2],
+                [1 << 31, 7, (1 << 32) - 1, 0, 1 << 20, 5],
+            ] {
+                orders(mask, [9; 6], 0, &mut |list, count| {
+                    assert!(lists_set(edges, &inside, &list, count));
+                    for step in 0..5 {
+                        tally_step(edges, inside, weights, list, [9; 6], count, step);
+                        steps += 1;
+                    }
+                });
+            }
+        }
+    }
+    assert!(steps == 47_595);
+}
+
+// Four moves from the empty set, each checked as `one_move` says.
+#[cfg(test)]
+fn tally_moves(edges: u8, mut weights: [u64; 6], moves: [u8; 4]) {
     let (mut inside, mut score) = ([0; 4], [0; 4]);
     let (mut list, mut place) = ([0; 6], [0; 6]);
     let mut tally = Tally {
@@ -255,41 +401,8 @@ fn tally_moves(edges: u8, mut weights: [u64; 6], moves: [u8; 4]) {
         count: 0,
     };
     for &step in &moves {
-        if step < 4 {
-            let v = step as usize;
-            let mut heard = [None; 4];
-            tally.toggle(v, &near[v][..len[v]], &weights, |u, s, joined| {
-                assert!(heard[u].is_none());
-                heard[u] = Some((s, joined));
-            });
-            for u in 0..4 {
-                let neighbor = near[v][..len[v]].iter().any(|l| l.0 as usize == u);
-                let now = Some((tally.score[u], tally.inside[u] == 1));
-                assert!(heard[u] == if neighbor { now } else { None });
-            }
-        } else {
-            let before = weights;
-            tally.heavier(&PAIRS, &mut weights);
-            // Exactly the edges in the set are one heavier.
-            for (e, &(a, b)) in PAIRS.iter().enumerate() {
-                let both = tally.inside[a as usize] + tally.inside[b as usize] == 2;
-                assert!(weights[e] == before[e] + u64::from(edges >> e & 1 == 1 && both));
-            }
-        }
-        check_tally(edges, &weights, &tally);
+        one_move(edges, &mut weights, &mut tally, step);
     }
-}
-
-// Any graph on four vertices, any weights below four and any four moves.
-#[cfg(kani)]
-#[kani::proof]
-#[kani::unwind(7)]
-fn weighted_tally() {
-    let edges: u8 = kani::any();
-    let weights: [u64; 6] = kani::any();
-    let moves: [u8; 4] = kani::any();
-    kani::assume(edges < 64 && weights.iter().all(|&w| w < 4) && moves.iter().all(|&m| m < 5));
-    tally_moves(edges, weights, moves);
 }
 
 #[test]
