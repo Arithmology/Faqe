@@ -220,15 +220,20 @@ fn check_tally(edges: u8, weights: &[u64], tally: &Tally) {
     let mut count = 0;
     for (e, &(a, b)) in PAIRS.iter().enumerate() {
         let (a, b) = (a as usize, b as usize);
+        // Adds only: a 64-bit multiplication is costly for Kani's solver.
         if edges >> e & 1 == 1 {
-            expected[a] += weights[e] * u64::from(tally.inside[b]);
-            expected[b] += weights[e] * u64::from(tally.inside[a]);
+            if tally.inside[b] == 1 {
+                expected[a] += weights[e];
+            }
+            if tally.inside[a] == 1 {
+                expected[b] += weights[e];
+            }
             count += usize::from(tally.inside[a] + tally.inside[b] == 2);
         }
     }
     // One vertex at a time: comparing whole slices would make Kani unwind memcmp byte by byte.
     for v in 0..4 {
-        assert!(tally.score[v] == expected[v]);
+        assert!(tally.inside[v] <= 1 && tally.score[v] == expected[v]);
     }
     assert!(tally.count == count);
     for i in 0..tally.count {
